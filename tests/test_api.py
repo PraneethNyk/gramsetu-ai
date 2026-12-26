@@ -73,3 +73,20 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.c.post("/api/bookings",json=self.req,headers={"sec-fetch-site":"cross-site"}).status_code,403)
         self.assertEqual(self.c.post("/api/bookings",json=self.req|{"qty":"3"}).status_code,422)
         self.assertEqual(self.c.post("/api/speak",json=self.payload()|{"text":"other"}).status_code,422)
+
+    def test_speech_uses_natural_telugu_times(self):
+        from datetime import datetime
+        from booking import IST
+        for minute, expected in [(0,"ఏడు గంటలకు"),(30,"ఏడున్నరకు")]:
+            when = int(datetime(2026,12,27,7,minute,tzinfo=IST).timestamp())
+            b={"service":"tractor","qty":3,"state":"offered","quotes":[{"total":360000,"start":when}]}
+            self.assertIn(expected,sarvam.readback(b,"te-IN"))
+            self.assertNotIn("7:00",sarvam.readback(b,"te-IN"))
+            self.assertIn("साढ़े सात" if minute else "सात बजे",sarvam.readback(b,"hi-IN"))
+
+    def test_structured_extraction_requires_manual_unknowns(self):
+        with patch("sarvam.post",return_value={"choices":[{"message":{
+                  "content":'{"service":"workers","qty":5,"day":"unknown","hour":0}'}}]}) as post:
+            self.assertEqual(sarvam.draft("ఐదుగురు కూలీలు కావాలి"),
+                             dict(service="workers",qty=5,day=None,hour=None))
+            self.assertTrue(post.call_args.kwargs["json"]["response_format"]["json_schema"]["strict"])
