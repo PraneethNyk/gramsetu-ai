@@ -21,7 +21,7 @@ import uvicorn
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 OUTPUT = ROOT / 'recordings'
-SIZE = {'width': 1280, 'height': 960}
+SIZE = {'width': 1080, 'height': 1920}
 
 
 @contextmanager
@@ -58,7 +58,7 @@ def ffmpeg():
 def click(page, selector, pause=0.8):
     page.locator(selector).wait_for()
     page.wait_for_timeout(int(pause * 1000))  # reading time in the recording
-    page.locator(selector).click()
+    page.locator(selector).tap()
 
 
 def live(page, temp, started):
@@ -96,7 +96,7 @@ def tour(page):
     click(page, '#find', 1.1)
     page.get_by_text('₹1,500', exact=True).wait_for()
     click(page, '[data-lang="te-IN"]', 2.2)
-    click(page, '#again', 1.9)
+    click(page, '#startTab', 1.9)
     click(page, '[data-service="tractor"]', 1.0)
     click(page, '#find', 1.3)
     click(page, '[data-lang="en-IN"]', 1.7)
@@ -128,7 +128,7 @@ def capture(mode):
         temp = Path(work)
         with demo_server(temp) as url, sync_playwright() as p:
             browser = p.chromium.launch(executable_path=os.getenv('GRAMSETU_CHROME') or None)
-            ctx = browser.new_context(viewport=SIZE, record_video_dir=temp, record_video_size=SIZE)
+            ctx = browser.new_context(viewport=SIZE, is_mobile=True, has_touch=True, record_video_dir=temp, record_video_size=SIZE)
             page = ctx.new_page()
             page.set_default_timeout(10000)
             errors = []
@@ -137,6 +137,8 @@ def capture(mode):
             try:
                 page.goto(url)
                 page.locator('#find').wait_for()
+                if page.locator('#panel').bounding_box()['x'] > SIZE['width']*0.12:
+                    raise RuntimeError("Phone layout did not load.")
                 if mode == 'live':
                     begin, delay = live(page, temp, started)
                 else:
