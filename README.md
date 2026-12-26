@@ -1,99 +1,93 @@
 # GramSetu AI
 
-**One voice. Every village. Every opportunity.**
+**Hear the quote before you book. Decide again if anything changes.**
 
-A multilingual, voice-first rural service and livelihood network powered by Sarvam AI.
+A farmer in Wanaparthy needs a tractor for three acres. Ravi offers 7:00 AM at ₹3,600, then cancels. Latha can come at 7:30 AM for ₹3,750. GramSetu shows both offers and waits for a new decision. The farmer decides whether to pay ₹150 more and wait another 30 minutes.
 
-**Sarvam Year-End Hackathon 2026 | Day 1: The Blueprint | Proposed track: Open Initiative**
+**Sarvam Year-End Hackathon 2026 · Open Initiative · English / తెలుగు / हिन्दी**
 
-## The problem
+[**Download the 15-second phone demo**](https://github.com/PraneethNyk/gramsetu-ai/releases/download/checkpoint-2-51951306893-1/checkpoint-2.mp4) · [GitHub release](https://github.com/PraneethNyk/gramsetu-ai/releases/tag/checkpoint-2-51951306893-1) · [Recording workflow](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/51951306893)
 
-Rural India has skilled people, productive assets and existing services, but finding reliable help can require multiple calls, personal contacts and travel. Farmers need labour and machinery, workers need consistent employment, families need local professionals, and residents need accessible guidance on education and public services.
+Play with sound. In this 1080 × 1920 mobile browser recording, the farmer switches to Telugu and hears Sarvam Bulbul read the quote for three acres aloud before tapping confirm. The booking uses sample providers and prices.
 
-## Our solution
+## Try the demo
 
-GramSetu aims to turn a spoken request in a person's preferred language into a coordinated, verifiable service outcome. Rather than merely listing providers, the platform will discover suitable providers, collect quotations, obtain consent, track fulfilment and attempt recovery when a provider cancels.
+Use Python 3.11 or newer. Download this repository, extract the ZIP and open **run.cmd** on Windows. The launcher installs the project dependencies into a local virtual environment and opens [the local app](http://127.0.0.1:8765). Press Enter at the hidden key prompt to try the booking flow without voice.
 
-## Who it serves
+For a terminal installation, create a virtual environment and activate it before running these commands.
 
-- Farmers: agricultural labour, tractors, harvesters and expert referrals.
-- Workers and local professionals: jobs, tailoring, repairs and skill-based opportunities.
-- Students and job aspirants: mentorship, scholarships and career guidance.
-- Rural households: local services, transport and authorised government and banking assistance.
+```sh
+python -m pip install -r requirements.txt
+python tools/launch.py
+```
 
-## Rural-first user experience
+Keep your key on your own computer. The launcher accepts a hidden prompt or reads SARVAM_API_KEY from the environment or a private .env file. No separate map, messaging or payment keys are required. Sarvam API calls consume credits.
 
-- English, Telugu and Hindi initially, with extensible Indian-language localisation.
-- Large voice control, familiar icons, simple navigation and spoken confirmations.
-- Low-bandwidth design, offline request drafts and planned assisted phone access.
-- Cash and UPI support, transparent prices and landmark-based addresses.
-- Human assistance when automation cannot reliably resolve a request.
+1. Choose **Tractor**, three acres and a morning slot. Start in any language and switch at any time on the quote.
+2. With a Sarvam key, choose **Speak or type**. Say “రేపు ఉదయం ఏడు గంటలకు మూడు ఎకరాలు దున్నడానికి ట్రాక్టర్ కావాలి.” Check the transcript, then fill in the details. Confirm the date and quantity yourself.
+3. Choose **See price**. The demo quotes ₹1,200 × 3. Select **Hear this quote** to hear the total before you decide.
+4. Accept the offer, then select **Simulate provider cancellation**. Compare the old offer with the replacement. A second approval is required.
+5. Simulate the work starting and ending. Verify completion or report a problem. Open **My requests** to see the history.
 
-## Planned Sarvam integrations
+Sample providers, verification flags, rates and jobs are fictional. Provider actions are simulated on the same device. No messages or payments are sent. A local follow-up entry does not dispatch anyone.
 
-| Capability | Purpose |
-|---|---|
-| Speech-to-text (Saaras) | Understand regional-language requests |
-| Sarvam LLM | Extract requirements, reason and invoke tools |
-| Text-to-speech (Bulbul) | Explain options and read back agreements |
-| Voice Agents (future) | Coordinate with consenting users and providers by phone |
+## Where Sarvam fits
 
-Exact model versions and API contracts will be verified during integration. No live API tests are claimed yet.
+| Action | Service | What the app does |
+| --- | --- | --- |
+| Speak a request | [Saaras v4](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api) | Transcribes up to 20 seconds of microphone audio for correction. |
+| Fill the form | [Sarvam 105B](https://docs.sarvam.ai/api/token-factory/chat-completions) | Extracts a service, quantity, date and time. Unsupported results require manual input. |
+| Hear the offer | [Bulbul v4 Flash](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api) | Reads a server-generated quote in Telugu, Hindi or English. The WAV plays in the browser. |
 
-## Architecture
+The [API client](sarvam.py) is server-side. Only the microphone action sends a recording. The form extraction action sends the text, and readback sends the quote summary. Use synthetic input without personal information.
+
+## How trust is enforced
+
+- The backend checks service limits, dates, capacity and sample verification flags. Four service types cover tractor hire, harvesting, a worker group and school-uniform stitching.
+- The provider's simulated acceptance, price, start time and expiry live in an immutable quote. A quote holds no capacity until the resident accepts it.
+- A SQLite transaction checks booking version, price, quote ID and expiry. A database trigger blocks overlapping reservations for a resource. Replaying the same request token cannot create a second booking.
+- A withdrawal releases the old reservation and excludes previously tried providers. If a replacement is found, the old agreement stays visible. If no eligible resource remains, the request enters the local follow-up queue.
+- A completion report still needs the resident's approval. Disputes remain open for review.
 
 ```mermaid
 flowchart TD
- A[Resident or provider] --> B[Multilingual voice or text interface]
- B --> C[Sarvam speech recognition]
- C --> D[Sarvam reasoning and workflow orchestration]
- D --> E[Validated backend tools]
- E --> F[Provider discovery and trust checks]
- E --> G[Transactional booking engine]
- E --> H[Recovery and human escalation]
- F --> I[(Database and audit events)]
- G --> I
- H --> I
- E --> J[Sarvam speech synthesis]
- J --> A
+    A["Voice, text or form"] --> B["Resident checks details"]
+    B --> C["Match a sample provider"]
+    C --> D["Read and hear the offer"]
+    D --> E["Approve and reserve"]
+    E --> F["Work starts"]
+    F --> G["Resident confirms or disputes"]
+    E -->|Provider cancels| H["Release and search again"]
+    H -->|Replacement| D
+    H -->|No match| I["Local follow-up queue"]
 ```
 
-## Trust and reliability
+The executable design is in [schema.sql](schema.sql), [booking.py](booking.py) and [app.py](app.py). The Day 1 notes cover the proposed [architecture](architecture.md), [booking lifecycle](booking-state-machine.md) and [rural UX](rural-ux.md).
 
-- Progressive identity, skill and equipment verification.
-- Evidence-based service history, with fair opportunities for new workers.
-- Explicit provider and customer approval of price, scope and schedule.
-- Transactional resource reservations to prevent overlapping bookings.
-- Auditable state transitions, idempotent operations and dispute resolution.
-- No fabricated availability, guaranteed government benefits or unauthorised payments.
-- Consent-based data collection; no caste or religion in provider ranking.
+## Test and record
 
-## Hackathon MVP
+```sh
+python -m unittest discover -s tests -v
+```
 
-The primary demonstration will focus on agricultural machinery booking: a farmer requests a tractor by voice, receives a verified quotation, approves the booking and is offered a replacement if the provider cancels. Tailoring and welfare guidance are proposed extensions.
+The 22 local tests use isolated databases and mocked Sarvam responses. They cover conflicting reservations, retries, invalid approvals, quote expiry, recovery, disputes and malformed audio. For an optional live round trip, set SARVAM_API_KEY privately and run `python tools/voice_check.py`. It synthesizes three example requests, transcribes them and checks four fields. This does not measure accuracy on human voices.
 
-## Technology stack (proposed)
+[Latest multilingual check](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/51951965158) · The latest live test matched the service, acreage, date and time for all three scripted requests, one each in Telugu, Hindi and English. It used synthetic speech. Earlier tests missed some fields, so the app keeps the transcript editable and asks the user to check the details. This test runs independently from the recording via [voice-check.yml](.github/workflows/voice-check.yml).
 
-Python, FastAPI, SQLAlchemy, SQLite for local development, PostgreSQL/PostGIS for production, LangGraph where useful, and Sarvam AI APIs.
+To make a 15-second recording, run **record-checkpoint.cmd** on Windows. On other platforms run the following after installing the app dependencies.
 
-## Development roadmap
+```sh
+python -m pip install -r tools/requirements.txt
+python -m playwright install chromium --only-shell
+python tools/record.py
+```
 
-| Day | Milestone |
-|---|---|
-| Dec 25 | Blueprint, schema and booking lifecycle design |
-| Dec 26 | API smoke tests, database and booking engine |
-| Dec 27 | Multilingual voice interface and trust workflows |
-| Dec 28 | Recovery, additional use cases and failure testing |
-| Dec 29 | Demo, documentation and submission |
+The tool records a browser interacting with a temporary database and adds the exact returned WAV at playback time. A missing key or failed response stops the run. The output is `recordings/checkpoint-2.mp4`. The separate `--tour` option creates a silent local walkthrough without calling Sarvam.
 
-## Day 1 status
+The [GitHub workflow](.github/workflows/checkpoint.yml) uses a repository secret named SARVAM_API_KEY. A manual run on main or a change to that workflow runs tests and publishes the validated sample clip as a public GitHub release. It also tries the multilingual voice check separately. The workflow uses synthetic requests only.
 
-This repository contains design documentation and configuration templates. The application is not yet deployed. No real providers, bookings, payments or field-test results are claimed.
+## Limits and next field trial
 
-## Privacy and responsible AI
+This is a loopback-only prototype. A browser session cookie separates local requests, with no production login, provider authentication or real identity verification. Dates use Indian Standard Time. The same session can review up to 20 recent requests. Starting fresh recording sessions does not change your local database.
 
-Never commit API keys, personal documents, private recordings or real customer data. Use synthetic data for development. Government and banking workflows must refer users to official or authorised channels. External actions require appropriate consent and backend authorisation.
-
-## Vision
-
-GramSetu aims to become trusted coordination infrastructure for rural India, while creating meaningful opportunities for Indian-language AI adoption through Sarvam.
+Before a field pilot, add worker-side acceptance, authenticated access, a staffed follow-up process, shared-phone privacy and a data retention policy. In Wanaparthy, the first question for a participant is “Who is coming now, at what time, and how much will you pay?” Record the answers with consent before claiming any benefit. The longer-term plan includes a worker job board, guidance for students and government job aspirants, and referrals to authorized pension and banking services. None of these is connected to a live institution.
