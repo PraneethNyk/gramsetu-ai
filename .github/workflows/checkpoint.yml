@@ -12,10 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
+      - name: Fetch the public main branch
+        run: git clone --single-branch --branch main --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" .
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Test app and install browser
@@ -39,6 +38,11 @@ jobs:
           name: checkpoint-2
           path: recordings/checkpoint-2.mp4
           if-no-files-found: error
+      - name: Test three synthetic voice requests separately
+        continue-on-error: true
+        env:
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+        run: python tools/voice_check.py
   publish:
     needs: record
     runs-on: ubuntu-latest
@@ -54,4 +58,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag=checkpoint-2-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
-          gh release create "$tag" checkpoint-2.mp4 --target "$GITHUB_SHA" --title 'GramSetu | Hear a tractor quote in Telugu' --notes '15-second browser recording. Sarvam Bulbul v4 Flash voices the sample quote before approval. All rates, providers and bookings are simulated.'
+          gh release create "$tag" checkpoint-2.mp4 --target main --title 'GramSetu | Hear a tractor quote in Telugu' --notes '15-second browser recording. Sarvam Bulbul v4 Flash voices the sample quote before approval. All rates, providers and bookings are simulated.'
