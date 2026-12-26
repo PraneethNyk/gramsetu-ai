@@ -90,3 +90,18 @@ class WebTests(unittest.TestCase):
             self.assertEqual(sarvam.draft("ఐదుగురు కూలీలు కావాలి"),
                              dict(service="workers",qty=5,day=None,hour=None))
             self.assertTrue(post.call_args.kwargs["json"]["response_format"]["json_schema"]["strict"])
+
+    def test_normalize_hindi_numbers(self):
+        self.assertEqual(sarvam.normalize_numbers("कल सुबह नौ बजे चार एकड़ खेत"),
+                         "कल सुबह 9 बजे 4 एकड़ खेत")
+        self.assertEqual(sarvam.normalize_numbers("७ बजे ३ एकड़, ౫ acres"),
+                         "7 बजे 3 एकड़, 5 acres")
+        self.assertEqual(sarvam.normalize_numbers("तीन सौ सत्तर रुपये"),"तीन सौ सत्तर रुपये")
+
+    def test_hindi_draft_preserves_partial_request(self):
+        with patch("sarvam.post", return_value={"choices":[{"message":{
+                "content":'{"service":"tractor","qty":2,"day":"unknown","hour":0}'}}]}) as post:
+            draft = sarvam.draft("दो एकड़ के लिए ट्रैक्टर")
+            self.assertEqual(post.call_args.kwargs["json"]["messages"][-1]["content"],
+                             "2 एकड़ के लिए ट्रैक्टर")
+            self.assertEqual(draft, dict(service="tractor",qty=2,day=None,hour=None))
