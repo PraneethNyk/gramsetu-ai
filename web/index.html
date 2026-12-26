@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GramSetu AI</title>
+<link href="ui.css" rel="stylesheet">
+<script src="words.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+<button class="brand bare" id="home" aria-label="GramSetu AI">
+<svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
+<rect width="48" height="48" rx="14" fill="#104f3e"/><circle cx="24" cy="17" r="7" fill="#ffcb63"/>
+<path d="M6 28Q24 14 42 28M9 34Q24 21 39 34M16 38Q24 30 32 38" fill="none" stroke="#fff7e6" stroke-width="3" stroke-linecap="round"/></svg>
+GramSetu <span>AI</span></button>
+<nav id="langs" aria-label="Languages">
+<button lang="en" data-lang="en-IN">English</button>
+<button lang="te" data-lang="te-IN">తెలుగు</button>
+<button lang="hi" data-lang="hi-IN">हिन्दी</button>
+</nav>
+</header>
+<main>
+<aside>
+<div class="place"><svg class="icon" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg><b id="location"></b></div>
+<h1 id="hero"></h1>
+<p id="intro"></p>
+<div class="farm" aria-hidden="true">
+<svg viewBox="0 0 520 280" xmlns="http://www.w3.org/2000/svg">
+<circle fill="#ffbf4c" cx="361" cy="101" r="68"/>
+<path d="M95 67q11-8 20 0 9-9 20-5M189 35q12-7 20 3 10-9 19-6M141 46q7-5 14 2 7-6 13-5" fill="none" stroke="#386252" stroke-width="3" stroke-linecap="round"/>
+<path fill="#b0cab4" d="M0 130Q60 66 150 124Q220 94 298 141Q408 73 520 100V280H0"/>
+<path fill="#709c7b" d="M0 165Q148 96 271 155Q450 115 520 142V280H0"/>
+<path fill="#fff0c8" d="M362 138h60v40h-60zM435 132h40v34h-40z"/>
+<path fill="#b9613e" d="M350 140l16-18h50l15 18zM428 134l12-14h28l15 14z"/>
+<path fill="#225643" d="M375 152h9v22h-9zM404 152h8v9h-8zM446 141h12v15h-12z"/>
+<path fill="#345f47" d="M314 174l6-72h4l7 72zM488 159l6-95h4l7 95zM40 186l6-90h5l8 90z"/>
+<path fill="#236249" d="M321 111q-27 10-26-7 -20-18 5-26 15-35 40-1 21 6 12 26-2 14-31 8M493 89q-32 13-32-20-17-7-2-28 15-29 32-16 21-19 35 15v43zM43 114Q-8 132-9 90L-4 35Q26 11 52 43Q87 40 84 68Q113 101 73 111Z"/>
+<path fill="#d2cf69" d="M0 169Q143 135 269 176Q411 147 520 159V280H0"/>
+<path fill="#639546" d="M0 183Q114 143 315 216Q421 172 520 166V280H0"/>
+<path fill="#f6ce69" d="M520 185Q361 201 196 280H520z"/>
+<path fill="#cb8d3e" d="M520 194Q362 216 234 280h31q101-52 255-81zM520 213Q406 229 315 280h39q79-48 166-61zM520 238q-45 6-110 42h42q43-27 68-31z"/>
+<path fill="#2d724a" d="M0 204Q190 169 414 280H0"/>
+<path fill="#134f3b" d="M0 227Q183 189 336 280H0"/>
+<path d="M0 251Q130 209 261 280M0 276Q122 231 201 280" fill="none" stroke="#508c57" stroke-width="6"/>
+<g transform="translate(112 105)">
+<path fill="#263f34" d="M35 5h8v63h-8zM81 4h7l8 61h-8zM124 29h6v28h-6z"/>
+<path fill="#e47835" d="M19 3Q27-4 94 0l4 9H16zM12 52h64l7 13h12V51h48q12 0 12 11v21H18z"/>
+<path fill="#ffb34f" d="M95 52h50q9 0 10 9H95z"/><path fill="#17372e" d="M95 65h35v5H95zM62 80h74v10H62z"/>
+<path fill="#fff1c5" d="M147 63h8v11h-8z"/>
+<circle fill="#182f27" cx="38" cy="85" r="36"/><circle fill="#e5ae55" cx="38" cy="85" r="21"/>
+<circle fill="#5b523c" cx="38" cy="85" r="11"/>
+<circle fill="#182f27" cx="135" cy="98" r="23"/><circle fill="#e5ae55" cx="135" cy="98" r="12"/><circle fill="#5b523c" cx="135" cy="98" r="5"/>
+<path d="M2 69Q34 22 73 63" fill="none" stroke="#f78f42" stroke-width="7"/>
+</g></svg>
+</div>
+</aside>
+<section id="panel" aria-live="polite"></section>
+</main>
+<div id="flash" role="alert" hidden></div>
+<footer><div id="demo"></div><button id="history" class="bare"></button></footer>
+<noscript>Enable JavaScript to use GramSetu.</noscript>
+</body></html>
