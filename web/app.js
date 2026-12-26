@@ -6,6 +6,7 @@ let lang=localStorage.getItem('gram-lang') || 'en-IN';
 if(!locales.includes(lang)) lang='en-IN';
 const t=k=>(copy[k]||copy.unavailable)[locales.indexOf(lang)];
 const paths={
+ home:'M3 11L12 3l9 8v10h-6v-7H9v7H3z',
  tractor:'M3 13V5h9l2 8h6v4M2 5h11M16 13V9M10 18h5 M10 17a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
  workers:'M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 21v-2q0-5 8-5t8 5v2 M17 4q6 4 0 7M19 14q4 1 3 7',
  harvester:'M4 21Q11 14 19 6M6 18Q0 15 3 9Q9 10 6 18M11 13Q5 10 8 4Q14 5 11 13M11 15Q18 13 20 18Q16 22 11 15M15 10Q14 3 22 2Q22 10 15 10',
@@ -47,6 +48,10 @@ function paint(){
  document.querySelectorAll('[data-lang]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.lang===lang));
  $('location').textContent=t('location');$('demo').textContent=t('demo');
  $('history').innerHTML=icon('history')+t('history');
+ $('startTab').innerHTML=icon('home')+t('home');
+ $('startTab').setAttribute('aria-current',mode==='form');
+ $('history').setAttribute('aria-current',mode!=='form');
+ $('demoFlag').textContent=t('sampleFlag');
  let isOffer=mode==='booking'&&current.state==='offered';
  $('hero').textContent=t(mode==='form'?'hero':isOffer?'heroOffer':'track');
  $('intro').textContent=t(mode==='form'?'intro':isOffer?'offerIntro':'trackInfo');
@@ -54,7 +59,7 @@ function paint(){
 }
 function entry(){
  return `<h2>${t('title')}</h2>
- ${data.configured?`<details id="speech"><summary>${t('speak')} · Sarvam AI</summary>
+ ${data.configured?`<details id="speech"><summary>${icon('mic')}${t('speak')} · Sarvam AI</summary>
  <p class="muted">${t('privacy')}</p>
  <button class="listen" id="mic">${icon('mic')}${t('mic')}</button>
  <textarea maxlength="500" rows="2" id="ask" aria-label="${t('speak')}" placeholder="${t('example')}"></textarea>
@@ -92,7 +97,7 @@ function details(b){
  <div class="row"><b>${t('amount')}</b><span class="total">${money(q.total)}</span></div>
  </div>`:''}
  ${offer?`<button id="listen" class="listen">${icon('listen')}<span id="listenLabel">${t('listen')}</span>
- <span id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+ <span id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><progress id="progress" value="0" max="1" hidden></progress></button>
  <div id="voiceStatus">${data.configured?'Sarvam AI · Bulbul v4 Flash':t('no_key')}</div>
  <button data-action="confirm" class="primary">${t('approve')} · ${money(q.total)}</button>
  <div class="muted">${t('valid')}</div>`:buttons[b.state]||''}
@@ -127,12 +132,16 @@ async function play(){
   const audio=await api('speak',{id:current.id,quote:current.quotes.at(-1).id,lang});
   if(revision!==version)return;
   audioURL=URL.createObjectURL(audio);player=new Audio(audioURL);
+  player.ontimeupdate=()=>{
+   if(revision===version&&player&&player.duration)$('progress').value=player.currentTime/player.duration;
+  };
   player.onplaying=()=>{
    if(revision!==version)return;
+   $('progress').hidden=false;
    $('listenLabel').textContent=t('playing');$('listen').classList.add('playing');
    $('voiceStatus').textContent='Sarvam AI · Bulbul v4 Flash · '+lang;
   };
-  player.onended=()=>{if(revision===version){$('listenLabel').textContent=t('spoken');$('listen').classList.remove('playing')}};
+  player.onended=()=>{if(revision===version){$('progress').hidden=true;$('listenLabel').textContent=t('spoken');$('listen').classList.remove('playing')}};
   await player.play();
  }catch(e){if(version===revision)$('listenLabel').textContent=t('listen');throw e}
 }
@@ -157,6 +166,14 @@ async function record(){
   recordTimer=setTimeout(()=>{if(rec.state==='recording')rec.stop()},20000);
  }catch{stream?.getTracks().forEach(t=>t.stop());error('micError')}
 }
+document.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch'||!e.target.closest('button,summary'))return;
+ const mark=document.createElement('span');mark.className='pressMark';
+ document.body.appendChild(mark);
+ const zoom=document.documentElement.currentCSSZoom||1;
+ mark.style.left=(e.clientX/zoom)+'px';mark.style.top=(e.clientY/zoom)+'px';
+ setTimeout(()=>mark.remove(),540);
+});
 document.addEventListener('input',e=>{
  if(e.target.id==='qty')form.qty=Number(e.target.value);
  if(e.target.id==='day')form.day=e.target.value;
@@ -171,7 +188,7 @@ document.addEventListener('click',async e=>{
   if(d.service){form.service=d.service;form.qty={tractor:3,harvester:3,workers:5,tailor:10}[d.service];paint()}
   if(d.index!==undefined){current=data.history[Number(d.index)];mode='booking';paint();window.scrollTo(0,0)}
   if(id==='history')await showHistory();
-  if(id==='home'||id==='again'){mode='form';notice=false;paint();window.scrollTo(0,0)}
+  if(id==='home'||id==='startTab'||id==='again'){mode='form';notice=false;paint();window.scrollTo(0,0)}
   if(id==='minus'||id==='plus')$('qty').value=form.qty=Math.min(data.limits[form.service],Math.max(1,form.qty+(id==='plus'?1:-1)));
   if(id==='find')await send('find');
   if(d.action)await send(d.action);

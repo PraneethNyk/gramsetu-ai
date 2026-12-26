@@ -1,6 +1,8 @@
 // Each row is English | Telugu | Hindi. Keep keys in sync when adding a locale.
 const copy = {};
 for (const line of `
+home|Home|హోమ్|होम
+sampleFlag|Demo|నమూనా|डेमो
 location|Wanaparthy, Telangana|వనపర్తి, తెలంగాణ|वनपर्थी, तेलंगाना
 hero|What do you need tomorrow?|రేపు మీకు ఏం కావాలి?|कल आपको क्या चाहिए?
 intro|Choose a service or tell us in your language. You can check the price before you decide.|సేవ ఎంచుకోండి లేదా మీ భాషలో చెప్పండి. ధర తెలుసుకున్న తర్వాత నిర్ణయించుకోండి.|सेवा चुनें या अपनी भाषा में बोलें। दाम जानकर ही फ़ैसला करें।
