@@ -1,0 +1,57 @@
+name: GramSetu live checkpoint
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/checkpoint.yml]
+permissions:
+  contents: read
+jobs:
+  record:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test app and install browser
+        run: |
+          python -m pip install -r requirements.txt -r tools/requirements.txt
+          python -m unittest discover -s tests -v
+          python -m playwright install chromium --only-shell --with-deps
+          sudo apt-get install -y fonts-noto-core ffmpeg
+      - name: Capture the Telugu quote with Bulbul
+        env:
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+        run: python tools/record.py
+      - name: Check duration, picture and audio
+        run: |
+          f=recordings/checkpoint-2.mp4
+          ffprobe -v error -show_entries stream=codec_type,duration -of csv=p=0 $f | tee streams.txt
+          grep '^video,15' streams.txt
+          grep '^audio,1[45]' streams.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checkpoint-2
+          path: recordings/checkpoint-2.mp4
+          if-no-files-found: error
+  publish:
+    needs: record
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: checkpoint-2
+      - name: Publish the sample recording in this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=checkpoint-2-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
+          gh release create "$tag" checkpoint-2.mp4 --target "$GITHUB_SHA" --title 'GramSetu | Hear a tractor quote in Telugu' --notes '15-second browser recording. Sarvam Bulbul v4 Flash voices the sample quote before approval. All rates, providers and bookings are simulated.'
