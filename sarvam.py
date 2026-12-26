@@ -4,6 +4,8 @@ from datetime import datetime, timedelta
 import io
 import json
 import os
+import re
+import unicodedata
 import wave
 import httpx
 from booking import IST, LIMITS, RuleError, today
@@ -45,7 +47,20 @@ def transcribe(audio, lang, mime):
     return transcript.strip()
 
 
+def normalize_numbers(text):
+    """Keep the displayed transcript untouched. Clarify number words before units."""
+    text = unicodedata.normalize("NFC", text)
+    text = "".join(str(unicodedata.decimal(c)) if c.isdecimal() else c for c in text)
+    numbers = "शून्य एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह".split()
+    values = {word:str(n) for n, word in enumerate(numbers)}
+    values.update({"पांच":"5", "छः":"6", "छह":"6"})
+    units = r"(?:बजे|एकड़|एकड|एकर|घंटे|मजदूर|मज़दूर|यूनिफॉर्म|यूनिफ़ॉर्म)"
+    return re.sub(r"(?<!\S)(" + "|".join(values) + r")(?=\s+" + units + r"(?:\s|[.,?!।]|$))",
+                  lambda m: values[m.group(1)], text)
+
+
 def draft(text):
+    text = normalize_numbers(text)
     first = today()
     future = [str(first + timedelta(days=i)) for i in range(1, 8)]
     prompt = (
@@ -59,6 +74,10 @@ def draft(text):
         "and Indic digits to integers. రేపు or future-tense कल means tomorrow. "
         "Example: రేపు ఉదయం తొమ్మిది గంటలకు రెండు ఎకరాలకు ట్రాక్టర్ -> "
         f"service tractor, qty 2, hour 9, day {future[0]}. "
+        "In Hindi, the number before बजे is the hour. The number before एकड़ or एकड "
+        "is acreage, even if the time comes first. Treat ट्रैक्टर and ट्रेक्टर as tractor. "
+        "Example: मुझे कल सुबह 9 बजे 4 एकड़ खेत के लिए ट्रैक्टर चाहिए। -> "
+        f"service tractor, qty 4, hour 9, day {future[0]}. "
         "Example: कल सुबह ग्यारह बजे आठ मज़दूर चाहिए -> "
         f"service workers, qty 8, hour 11, day {future[0]}. "
         "Only morning slots 7, 9 and 11 are supported. Use 0 for a missing, fractional, "
