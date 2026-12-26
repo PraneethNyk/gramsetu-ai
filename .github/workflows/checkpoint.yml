@@ -31,6 +31,7 @@ jobs:
         run: |
           f=recordings/checkpoint-2.mp4
           ffprobe -v error -show_entries stream=codec_type,duration -of csv=p=0 $f | tee streams.txt
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 $f)" = "1080x1920"
           grep '^video,15' streams.txt
           grep '^audio,1[45]' streams.txt
       - uses: actions/upload-artifact@v4
@@ -58,4 +59,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag=checkpoint-2-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
-          gh release create "$tag" checkpoint-2.mp4 --target main --title 'GramSetu | Hear a tractor quote in Telugu' --notes '15-second browser recording. Sarvam Bulbul v4 Flash voices the sample quote before approval. All rates, providers and bookings are simulated.'
+          gh release create "$tag" checkpoint-2.mp4 --target main --title 'GramSetu | Telugu tractor quote on mobile' --notes '15-second portrait mobile web app recording (1080 x 1920). Sarvam Bulbul v4 Flash voices the sample quote before approval. All rates, providers and bookings are simulated.'
