@@ -16,9 +16,16 @@ CASES = {
 
 
 def check(lang, sentence):
-    audio = sarvam.speak(sentence, lang)
-    words = sarvam.transcribe(audio, lang, "audio/wav")
-    fields = sarvam.draft(words)
+    stage = "text-to-speech"
+    try:
+        audio = sarvam.speak(sentence, lang)
+        stage = "transcription"
+        words = sarvam.transcribe(audio, lang, "audio/wav")
+        stage = "field extraction"
+        fields = sarvam.draft(words)
+    except RuleError:
+        print(lang, "failed at", stage)
+        raise
     expected = {"service":"tractor", "qty":3, "hour":7,
                 "day":str(today()+timedelta(days=1))}
     failures = [k for k in expected if fields[k] != expected[k]]
