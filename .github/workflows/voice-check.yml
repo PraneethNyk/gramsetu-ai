@@ -1,0 +1,27 @@
+name: Check multilingual requests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/voice-check.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch public code
+        run: git clone --single-branch --branch main --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" .
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Test booking rules and API contracts
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s tests -v
+      - name: Check one scripted voice request per language
+        env:
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+        run: python tools/voice_check.py
