@@ -32,7 +32,12 @@ jobs:
       - name: Prepare an Android 11 test phone
         run: |
           img='system-images;android-30;google_apis;x86_64'
-          sdkmanager --install "platform-tools" "emulator" "$img"
+          sdkbin=$(dirname "$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n1)")
+          test -x "$sdkbin/sdkmanager"
+          export PATH="$sdkbin:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sdkmanager --install "$img"
+          test -x "$ANDROID_HOME/emulator/emulator" || sdkmanager --install emulator
           echo no | avdmanager create avd -f -n gramsetu -k "$img" --device pixel_2
           if [ ! -w /dev/kvm ]; then sudo chown "$USER" /dev/kvm; fi
       - name: Install the exact signed APK and check first launch
@@ -48,7 +53,7 @@ jobs:
           grep -q 'Status: ok' "$RUNNER_TEMP/launch"
           sleep 6
           adb shell dumpsys activity activities > "$RUNNER_TEMP/activities"
-          grep -m 1 -E 'mResumedActivity:.*in.gramsetu.fieldtest' "$RUNNER_TEMP/activities" > "$RUNNER_TEMP/active"
+          grep -m 1 -E '(mResumedActivity|topResumedActivity|ResumedActivity).*in.gramsetu.fieldtest' "$RUNNER_TEMP/activities" > "$RUNNER_TEMP/active"
           cat "$RUNNER_TEMP/active"
           adb exec-out screencap -p > "$RUNNER_TEMP/view.png"
           python3 - <<'PY'
