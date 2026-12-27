@@ -1,0 +1,73 @@
+name: Check Android field build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/field-check.yml
+      - index.html
+      - field/**
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - name: Fetch and verify the public test build
+        run: |
+          git clone --single-branch --branch main --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sha256sum --check field/SHA256SUMS
+          cmp index.html <(unzip -p field/GramSetu-AI.apk assets/index.html)
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --verbose field/GramSetu-AI.apk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test offline booking and replay logic
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/field" jsdom@31.3.0
+          NODE_PATH="$RUNNER_TEMP/field/node_modules" node field/test-field.cjs
+      - name: Prepare an Android 11 test phone
+        run: |
+          img='system-images;android-30;google_apis;x86_64'
+          sdkmanager --install "platform-tools" "emulator" "$img"
+          echo no | avdmanager create avd -f -n gramsetu -k "$img" --device pixel_2
+          if [ ! -w /dev/kvm ]; then sudo chown "$USER" /dev/kvm; fi
+      - name: Install the exact signed APK and check first launch
+        run: |
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd gramsetu -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none > "$RUNNER_TEMP/boot.log" 2>&1 &
+          trap 'tail -40 "$RUNNER_TEMP/boot.log"; adb emu kill || true' EXIT
+          timeout 180 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install field/GramSetu-AI.apk
+          adb shell am start -W -n in.gramsetu.fieldtest/.FieldActivity | tee "$RUNNER_TEMP/launch"
+          grep -q 'Status: ok' "$RUNNER_TEMP/launch"
+          sleep 6
+          adb shell dumpsys activity activities > "$RUNNER_TEMP/activities"
+          grep -m 1 -E 'mResumedActivity:.*in.gramsetu.fieldtest' "$RUNNER_TEMP/activities" > "$RUNNER_TEMP/active"
+          cat "$RUNNER_TEMP/active"
+          adb exec-out screencap -p > "$RUNNER_TEMP/view.png"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import struct
+          png = Path(os.environ['RUNNER_TEMP'])/'view.png'
+          w,h = struct.unpack('>II',png.read_bytes()[16:24])
+          assert h > w >= 320
+          print("Portrait viewport", w, h)
+          PY
+          adb shell uiautomator dump /sdcard/layout.xml
+          adb exec-out cat /sdcard/layout.xml > "$RUNNER_TEMP/layout.xml"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          text = (Path(os.environ['RUNNER_TEMP'])/'layout.xml').read_text('utf-8')
+          assert 'in.gramsetu.fieldtest' in text
+          for lang in ['తెలుగు', 'हिन्दी', 'English']:
+              print(lang, 'label exposed' if lang in text else 'label unavailable in accessibility dump')
+          print('Emulator installation and activity launch passed. No participant was involved.')
+          PY
