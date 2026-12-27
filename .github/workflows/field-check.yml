@@ -67,6 +67,8 @@ jobs:
           timeout 90 adb wait-for-device
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
+          adb shell wm density 360
+          adb shell wm size 1080x1920
           adb install field/GramSetu-AI.apk
           adb shell am start -W -n in.gramsetu.fieldtest/.FieldActivity | tee "$RUNNER_TEMP/launch"
           grep -q 'Status: ok' "$RUNNER_TEMP/launch"
@@ -95,3 +97,58 @@ jobs:
               print(lang, 'label exposed' if lang in text else 'label unavailable in accessibility dump')
           print('Emulator installation and activity launch passed. No participant was involved.')
           PY
+          python3 -m pip install --quiet --target "$RUNNER_TEMP/phone-lib" Pillow
+          PYTHONPATH="$RUNNER_TEMP/phone-lib" python3 - <<'PY'
+          import io, os, subprocess, time
+          from pathlib import Path
+          from PIL import Image
+          temp = Path(os.environ["RUNNER_TEMP"])
+          def screen(name):
+              image = subprocess.check_output(["adb","exec-out","screencap","-p"])
+              (temp / (name+".png")).write_bytes(image)
+              return Image.open(io.BytesIO(image)).convert("RGB")
+          def find_region(im, rgb, low=0.0, high=1.0):
+              # Test the intentionally stable language tiles on the Pixel 2 fixture.
+              w,h=im.size
+              pixels = im.load()
+              points = [(x,y) for y in range(int(h*low),int(h*high),5) for x in range(0,w,5)
+                        if sum(abs(a-b) for a,b in zip(pixels[x,y],rgb))<=4]
+              if len(points)<30:
+                  print("Expected colour",rgb,"observed",sorted(im.getcolors(1<<22),reverse=True)[:10])
+                  raise AssertionError("Expected a visible control in the emulator")
+              return tuple(round(sum(v)/len(v)) for v in zip(*points))
+          def touch(position):
+              subprocess.run(["adb","shell","input","tap",*map(str,position)],check=True)
+              time.sleep(1.5)
+          im=screen("welcome")
+          telugu=find_region(im,(223,239,224))
+          hindi=find_region(im,(255,240,204))
+          english=find_region(im,(229,239,253))
+          assert telugu[1]<hindi[1]<english[1]
+          print("Welcome screen rendered three language tiles in order")
+          touch(telugu)
+          menu=screen("services")
+          find_region(menu,(255,218,132))
+          tractor=find_region(menu,(228,242,230))
+          find_region(menu,(255,240,209))
+          find_region(menu,(227,240,250))
+          find_region(menu,(255,235,228))
+          print("Telugu tap opened the menu with four service cards")
+          touch(tractor)
+          details=screen("details")
+          find_region(details,(229,243,233))
+          find_region(details,(7,86,67),0.53,0.93)
+          print("Tractor tap opened booking details")
+          PY
+      - name: Keep temporary diagnostics only on emulator failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-diagnostics
+          retention-days: 1
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/view.png
+            ${{ runner.temp }}/welcome.png
+            ${{ runner.temp }}/services.png
+            ${{ runner.temp }}/details.png
