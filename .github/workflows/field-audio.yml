@@ -1,0 +1,64 @@
+name: Prepare offline Sarvam prompts
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/field-audio.yml]
+permissions:
+  contents: read
+jobs:
+  audio:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch public source and dependencies
+        run: |
+          git clone --single-branch --branch main --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python -m pip install -r requirements.txt
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Synthesize fixed, fictional prompts for offline playback
+        env:
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+        run: |
+          python - <<'PY'
+          import base64, json, subprocess
+          from pathlib import Path
+          from sarvam import speak, TTS
+          texts = {
+              "te": [
+                  "మీకు ఏ సేవ కావాలి? ట్రాక్టర్, కోత యంత్రం, కూలీలు లేదా స్కూల్ యూనిఫారం కుట్టించే సేవను ఎంచుకోండి.",
+                  "మూడు ఎకరాలకు రవి ట్రాక్టర్. ఉదయం ఏడు గంటలకు. మొత్తం మూడు వేల ఆరు వందల రూపాయలు. ఒప్పుకుంటారా?",
+                  "రవి రావడం లేదు. లత ఉదయం ఏడున్నరకు వస్తారు. మొత్తం మూడు వేల ఏడు వందల యాభై రూపాయలు. నూట యాభై రూపాయలు ఎక్కువ. ఒప్పుకుంటారా?",
+                  "పేరు, సమయం, మొత్తం ధర చూసుకోండి. మీకు నచ్చితేనే అంగీకరించండి."
+              ],
+              "hi": [
+                  "आपको क्या चाहिए? ट्रैक्टर, हार्वेस्टर, खेत के मज़दूर या स्कूल की यूनिफ़ॉर्म की सिलाई चुनें।",
+                  "तीन एकड़ के लिए रवि का ट्रैक्टर। सुबह सात बजे। कुल तीन हज़ार छह सौ रुपये। क्या आपको मंज़ूर है?",
+                  "रवि नहीं आ पाएँगे। लता सुबह साढ़े सात बजे आएँगी। कुल तीन हज़ार सात सौ पचास रुपये। डेढ़ सौ रुपये ज़्यादा। मंज़ूर है?",
+                  "नाम, समय और कुल दाम जाँच लें। सहमत हों तभी मंज़ूर करें।"
+              ],
+              "en": [
+                  "What do you need? Choose a tractor, a harvester, farm workers, or school uniform stitching.",
+                  "Ravi's tractor for three acres at seven in the morning. The total is three thousand six hundred rupees. Do you agree?",
+                  "Ravi can't come. Latha can come at seven thirty in the morning for three thousand seven hundred and fifty rupees. That's a hundred and fifty rupees more. Do you agree?",
+                  "Check the name, time and total price. Only accept if you agree."
+              ],
+          }
+          Path("clips").mkdir()
+          for lang, lines in texts.items():
+              for key, text in zip(("home","tractor","replacement","review"),lines):
+                  wav = speak(text, lang+"-IN")
+                  mp3 = subprocess.run(["ffmpeg","-loglevel","error","-i","pipe:0","-ac","1","-ar","24000","-b:a","48k","-f","mp3","pipe:1"],input=wav,check=True,capture_output=True).stdout
+                  if len(mp3) < 3000:
+                      raise RuntimeError("empty prompt")
+                  Path(f"clips/{lang}-{key}.mp3").write_bytes(mp3)
+                  print(TTS, lang, key, len(mp3), "bytes", flush=True)
+          Path("clips/transcripts.json").write_text(json.dumps(texts,ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: field-audio
+          path: clips/
+          if-no-files-found: error
