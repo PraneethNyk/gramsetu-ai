@@ -10,7 +10,15 @@ A farmer in Wanaparthy needs a tractor for three acres. Ravi offers 7:00 AM at �
 
 Play with sound. In this 1080 × 1920 mobile browser recording, the farmer switches to Telugu and hears Sarvam Bulbul read the quote for three acres aloud before tapping confirm. The booking uses sample providers and prices.
 
-## Try the demo
+## Checkpoint 3 · Try it on a phone
+
+[**Android test APK**](https://github.com/PraneethNyk/gramsetu-ai/raw/refs/heads/main/field/GramSetu-AI.apk) · [**Download the standalone web app**](https://github.com/PraneethNyk/gramsetu-ai/raw/refs/heads/main/index.html) · [Build and test guide](field/README.md) · [Sarvam audio run](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52146869759)
+
+Install on Android 8+ with a current WebView or save the HTML and open it in Chrome. Start from the language choices. No account, API key, real booking or payment is involved. The tester can change the quantity or time and decline a replacement. Use **Start over** before handing the device to the next person.
+
+This field build plays 12 prerecorded Sarvam Bulbul prompts in Telugu, Hindi and English. The default tractor offer and its replacement have spoken prices. Other combinations use spoken guidance alongside the displayed total. The Android and HTML builds share the same self-contained page. All practice state stays in memory. A separate recording with a consenting first-time user is needed to assess usability.
+
+## Try the full server demo
 
 Use Python 3.11 or newer. Download this repository, extract the ZIP and open **run.cmd** on Windows. The launcher installs the project dependencies into a local virtual environment and opens [the local app](http://127.0.0.1:8765). Press Enter at the hidden key prompt to try the booking flow without voice.
 
@@ -88,6 +96,6 @@ The [GitHub workflow](.github/workflows/checkpoint.yml) uses a repository secret
 
 ## Limits and next field trial
 
-This is a loopback-only prototype. A browser session cookie separates local requests, with no production login, provider authentication or real identity verification. Dates use Indian Standard Time. The same session can review up to 20 recent requests. Starting fresh recording sessions does not change your local database.
+The Python service is a loopback-only prototype. A browser session cookie separates local requests, with no production login, provider authentication or real identity verification. Dates use Indian Standard Time. The same session can review up to 20 recent requests. Starting fresh recording sessions does not change your local database.
 
 Before a field pilot, add worker-side acceptance, authenticated access, a staffed follow-up process, shared-phone privacy and a data retention policy. In Wanaparthy, the first question for a participant is “Who is coming now, at what time, and how much will you pay?” Record the answers with consent before claiming any benefit. The longer-term plan includes a worker job board, guidance for students and government job aspirants, and referrals to authorized pension and banking services. None of these is connected to a live institution.
