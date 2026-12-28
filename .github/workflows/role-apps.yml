@@ -1,0 +1,46 @@
+name: Build and verify GramSetu role apps
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'role-pilot/**'
+      - '.github/workflows/role-apps.yml'
+permissions:
+  contents: write
+concurrency:
+  group: gramsetu-role-build
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - name: Check out the exact public source and inspect the Android build environment
+        run: |
+          set -euo pipefail
+          git clone --single-branch --branch main --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          unzip -tq GramSetu-3-Kit.zip
+          ls "$ANDROID_HOME/build-tools/" "$ANDROID_HOME/platforms"
+          test -x "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          if [ -f role-pilot/release.sh ]; then echo "READY=1" >> "$GITHUB_ENV"; fi
+      - uses: actions/setup-node@v4
+        if: env.READY == '1'
+        with:
+          node-version: 24
+      - name: Build, verify and test all three applications
+        if: env.READY == '1'
+        run: bash role-pilot/release.sh
+      - name: Save the verified pilot packages
+        if: env.READY == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for app in Customer Provider Admin; do test -s "three APKs/GramSetu-$app.apk"; done
+          git add -- 'three APKs/GramSetu-Customer.apk' 'three APKs/GramSetu-Provider.apk' 'three APKs/GramSetu-Admin.apk' 'three APKs/SHA256SUMS.txt' 'three APKs/GramSetu-Role-Kit.zip'
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish verified GramSetu Customer, Provider and Admin APKs"
+          gh auth setup-git
+          git push origin HEAD:main
