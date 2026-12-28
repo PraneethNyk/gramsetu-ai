@@ -64,7 +64,7 @@ jobs:
             apk="three APKs/GramSetu-$role.apk"
             url="https://gramsetu-ai-customer-pilot.onrender.com/"
             if [ "$role" != "Customer" ]; then url+="${role,,}.html"; fi
-            unzip -p "$apk" classes.dex | strings | grep -Fx "$url"
+            unzip -p "$apk" classes.dex | strings | cut -c2- | grep -Fx "$url"
             adb install "$apk"
             adb shell pm path "$pkg" | grep '^package:'
             adb logcat -c
