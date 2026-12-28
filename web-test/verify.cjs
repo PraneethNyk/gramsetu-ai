@@ -50,7 +50,14 @@ async function run(){
   await c.locator('[data-act=order]').click()
   await p.locator('[data-act=job]').first().click()
   await p.locator('[data-arg=accept]').click()
+  // First dismiss the dialog and check that this did not accept a quote.
+  c.once('dialog',dialog=>dialog.dismiss())
   await c.locator('[data-arg=agree]').click()
+  await c.waitForFunction(()=>!netBusy&&job(current)?.state==='quoted')
+  console.log('PASS dismissed confirmation leaves the quote pending')
+  c.once('dialog',dialog=>dialog.accept())
+  await c.locator('[data-arg=agree]').click()
+  await c.waitForFunction(()=>job(current)?.state==='confirmed')
   await a.waitForFunction(()=>d.jobs[0]?.state==='confirmed')
   console.log('PASS confirmed sample enquiry reached the admin, provider and customer')
  }finally{await browser.close()}
