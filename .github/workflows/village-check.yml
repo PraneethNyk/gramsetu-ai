@@ -76,7 +76,10 @@ jobs:
           adb shell wm density 360
           adb shell wm size 1080x1920
           adb install village/GramSetu-Village.apk
-          adb shell am start -W -n in.gramsetu.village/.FieldActivity | tee "$RUNNER_TEMP/launch"
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          pkg=$("$aapt" dump badging village/GramSetu-Village.apk | awk -F"'" '/^package:/{print $2}')
+          case "$pkg" in in.gramsetu.village|in.gramsetu.village.pilot) ;; *) exit 1 ;; esac
+          adb shell am start -W -n "$pkg/.FieldActivity" | tee "$RUNNER_TEMP/launch"
           grep -q 'Status: ok' "$RUNNER_TEMP/launch"
           sleep 6
           adb shell dumpsys activity activities > "$RUNNER_TEMP/activities"
@@ -102,7 +105,7 @@ jobs:
               a,b,c,d = [int(v*n) for v,n in zip(box,[w,h,w,h])]
               pixels=im.load()
               pts=[(x,y) for y in range(b,d,4) for x in range(a,c,4)
-                   if sum(abs(m-n) for m,n in zip(pixels[x,y],rgb))<=5]
+                   if sum(abs(m-n) for m,n in zip(pixels[x,y],rgb))<=3]
               assert len(pts)>=minimum, (rgb,len(pts),box)
               return tuple(round(sum(v)/len(v)) for v in zip(*pts))
           def touch(coords):
@@ -117,9 +120,9 @@ jobs:
               assert len(rows)>=4, "Primary action must be visible"
               return (540,rows[len(rows)//2])
           im=screen('languages')
-          te=position(im,(223,239,224))
-          hi=position(im,(255,240,204))
-          en=position(im,(229,239,253))
+          te=position(im,(223,239,224),(.03,.36,.30,.79),250)
+          hi=position(im,(255,240,204),(.03,.42,.30,.84),250)
+          en=position(im,(229,239,253),(.03,.45,.30,.90),250)
           assert te[1]<hi[1]<en[1]
           print("All three language tiles visible")
           touch(te)
@@ -141,7 +144,7 @@ jobs:
           position(booked,(8,115,86),(.35,.05,.65,.36),25)
           assert booked.tobytes()!=offer.tobytes()
           print("Simulated approval rendered a confirmation")
-          # Check a navigation tab unique to Village 2.0 after the booking.
+          # Check a navigation tab unique to Village after the booking.
           touch((405,1732))
           work=screen("worker")
           position(work,(223,239,224),(.25,.78,.50,.95),60)
