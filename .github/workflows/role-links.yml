@@ -24,5 +24,6 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund --prefix role-pilot
           node web-test/private/check.cjs
+          NODE_PATH="$PWD/role-pilot/node_modules" node web-test/private/browser.cjs
           node web-test/published.cjs
           NODE_PATH="$PWD/role-pilot/node_modules" node web-test/verify.cjs
