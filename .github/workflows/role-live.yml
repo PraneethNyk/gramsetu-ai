@@ -1,0 +1,22 @@
+name: Verify public GramSetu deployment
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/role-live.yml', 'web-test/published.cjs', 'three APKs/GramSetu-Full-Pilot.zip']
+permissions:
+  contents: read
+jobs:
+  signed-out:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch expected release
+        run: |
+          git clone --single-branch --branch main --depth=8 "https://github.com/$GITHUB_REPOSITORY.git" .
+          git checkout --detach "$GITHUB_SHA"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify served pages, CORS, shared guest view and staff session gates
+        run: node web-test/published.cjs
