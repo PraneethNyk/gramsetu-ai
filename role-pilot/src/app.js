@@ -379,6 +379,7 @@ async function submit(k,x){
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(b)run(()=>action(b.dataset.act,b.dataset.arg))})
 document.addEventListener('submit',ev=>{ev.preventDefault();let b=ev.target;run(()=>submit(b.dataset.submit,b.dataset.arg))})
 document.addEventListener('input',ev=>{let el=ev.target
+ if(el.id==='guideFind'){guideSearch=el.value;$('paths').innerHTML=guideCards()}
  if(el.id==='lookup')searchPlaces(el.value)
  if(el.id==='find'){let q=val('find');$('matches').hidden=!q;const rows=searchSvc(q)
  $('matches').innerHTML=(/doctor|asha|health|ఆశా|వైద్య|डॉक्टर|आशा/i.test(q)?go('health',T('health')):'')+(rows.length&&q?catalogueList(rows):btn('group',T('all'),'','all'))}
