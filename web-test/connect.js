@@ -68,19 +68,31 @@ async function getLogin(){
  if(loadingAccount||admin)return
  loadingAccount=true
  try{
-  challenge=await wire('config')
+  const options=await wire('config')
   if(!isAuth())return
+  challenge=options
   if(challenge.client){
+   authState='password'
+   const number=val('accountPhone')
+   render()
+   if(number&&$('accountPhone'))$('accountPhone').value=number
    if(!window.google?.accounts){
     await new Promise((ok,no)=>{
      const script=document.createElement('script')
      script.src='https://accounts.google.com/gsi/client';script.async=true
      script.onload=ok;script.onerror=no;document.head.append(script)
     })
+    if(isAuth())showGoogle()
    }
-   showGoogle()
-  }else if($('refreshAccount'))$('refreshAccount').hidden=true
- }catch{authNote=t(authError.offline);if(isAuth())render()}
+  }else if($('googleBtn'))render()
+  else if($('refreshAccount'))$('refreshAccount').hidden=true
+ }catch{
+  authNote=t(authError.offline)
+  if(isAuth()){
+   if(challenge?.client){if($('authNote'))$('authNote').textContent=authNote}
+   else render()
+  }
+ }
  finally{loadingAccount=false}
 }
 function showGoogle(){
@@ -94,7 +106,8 @@ async function signIn(credential){
  const phone=val('accountPhone')
  customerEmail=val('accountEmail')
  if((credential||method==='create')&&!/^(?:\+?91)?[6-9]\d{9}$/.test(phone.replace(/[\s-]/g,''))){authNote=t(authError.mobile);if($('authNote'))$('authNote').textContent=authNote;$('accountPhone')?.focus();return}
- const send={email:customerEmail,phone,password:$('accountPassword')?.value,method,credential,newPassword:$('newPassword')?.value,challenge:challenge?.challenge}
+ const send=credential?{phone,method,credential,challenge:challenge?.challenge}:
+  {email:customerEmail,phone,password:$('accountPassword')?.value,method,newPassword:$('newPassword')?.value}
  if($('authNote'))$('authNote').textContent=t('Signing in…|వేచి ఉండండి…|साइन इन हो रहा है…')
  try{
   const r=await wire('signin',send)
@@ -104,6 +117,7 @@ async function signIn(credential){
   readAddresses()
   if(customer&&picked){
    active=picked
+   save(ROLE+'.visitor.places',[])
    saved=[picked,...saved.filter(a=>a.key!==picked.key)].slice(0,15);save(key(),saved)
   }
   if(customer&&active&&!area(active.area))active.area=align({...active,name:tIndex(active.name)})?.id||''
@@ -115,6 +129,13 @@ async function signIn(credential){
   else if($('authNote'))$('authNote').textContent=authNote
   if(credential){challenge=null;await getLogin()}
  }
+}
+function expireAccount(){
+ remember('');nextView='';challenge=null;configPage=null;authState='password';authNote=t(authError.locked)
+ active=null;saved=[];resetBasket();pendingMove=null;rings=[];callReady=false
+ d={rev:-1,places:[],listings:[],blocks:[],jobs:[],events:[]}
+ me=customer?{role:ROLE,signedIn:false,id:'visitor'}:null
+ screen='signin';render();getLogin()
 }
 async function disconnect(){
  if(live)await hangup()
@@ -128,7 +149,7 @@ async function boot(){
  }else{render();if(!admin)getLogin()}
  try{
   await api('sync')
-  if(!active)readAddresses()
+  if(customer&&(me.signedIn||!active))readAddresses()
   if(!customer&&me.signedIn)screen=landing
   if(isAuth()&&customer)return
   if(!document.querySelector('main input:focus,main textarea:focus')&&(customer||me?.signedIn))render()
@@ -156,7 +177,7 @@ async function refreshDesk(){
   }
  }catch(e){
   status(false)
-  if(e.message==='locked'){remember('');me=null;active=null;saved=[];resetBasket();screen='signin';render();getLogin()}
+  if(e.message==='locked'){expireAccount()}
  }finally{polling=false}
 }
 window.addEventListener('online',refreshDesk)

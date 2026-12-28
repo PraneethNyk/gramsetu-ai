@@ -634,7 +634,7 @@ function zoneUI(){const p=area(aId);if(!p)return adminUI()
 async function run(fn){
  if(netBusy)return
  netBusy=true
- try{await fn()}catch(err){if(err.message==='locked'){remember('');me=null;screen='signin';render();getLogin();return}if(server&&['stale','busy','price'].includes(err.message)){try{await api('session');render()}catch{}}
+ try{await fn()}catch(err){if(err.message==='locked'){expireAccount();return}if(server&&['stale','busy','price'].includes(err.message)){try{await api('session');render()}catch{}}
  toast(t(errors[err.message]||errors.invalid));if(!errors[err.message]&&err.name!=='Error')console.error(err)}
  finally{netBusy=false}
 }
@@ -817,19 +817,31 @@ async function getLogin(){
  if(loadingAccount||admin)return
  loadingAccount=true
  try{
-  challenge=await wire('config')
+  const options=await wire('config')
   if(!isAuth())return
+  challenge=options
   if(challenge.client){
+   authState='password'
+   const number=val('accountPhone')
+   render()
+   if(number&&$('accountPhone'))$('accountPhone').value=number
    if(!window.google?.accounts){
     await new Promise((ok,no)=>{
      const script=document.createElement('script')
      script.src='https://accounts.google.com/gsi/client';script.async=true
      script.onload=ok;script.onerror=no;document.head.append(script)
     })
+    if(isAuth())showGoogle()
    }
-   showGoogle()
-  }else if($('refreshAccount'))$('refreshAccount').hidden=true
- }catch{authNote=t(authError.offline);if(isAuth())render()}
+  }else if($('googleBtn'))render()
+  else if($('refreshAccount'))$('refreshAccount').hidden=true
+ }catch{
+  authNote=t(authError.offline)
+  if(isAuth()){
+   if(challenge?.client){if($('authNote'))$('authNote').textContent=authNote}
+   else render()
+  }
+ }
  finally{loadingAccount=false}
 }
 function showGoogle(){
@@ -843,7 +855,8 @@ async function signIn(credential){
  const phone=val('accountPhone')
  customerEmail=val('accountEmail')
  if((credential||method==='create')&&!/^(?:\+?91)?[6-9]\d{9}$/.test(phone.replace(/[\s-]/g,''))){authNote=t(authError.mobile);if($('authNote'))$('authNote').textContent=authNote;$('accountPhone')?.focus();return}
- const send={email:customerEmail,phone,password:$('accountPassword')?.value,method,credential,newPassword:$('newPassword')?.value,challenge:challenge?.challenge}
+ const send=credential?{phone,method,credential,challenge:challenge?.challenge}:
+  {email:customerEmail,phone,password:$('accountPassword')?.value,method,newPassword:$('newPassword')?.value}
  if($('authNote'))$('authNote').textContent=t('Signing in…|వేచి ఉండండి…|साइन इन हो रहा है…')
  try{
   const r=await wire('signin',send)
@@ -853,6 +866,7 @@ async function signIn(credential){
   readAddresses()
   if(customer&&picked){
    active=picked
+   save(ROLE+'.visitor.places',[])
    saved=[picked,...saved.filter(a=>a.key!==picked.key)].slice(0,15);save(key(),saved)
   }
   if(customer&&active&&!area(active.area))active.area=align({...active,name:tIndex(active.name)})?.id||''
@@ -864,6 +878,13 @@ async function signIn(credential){
   else if($('authNote'))$('authNote').textContent=authNote
   if(credential){challenge=null;await getLogin()}
  }
+}
+function expireAccount(){
+ remember('');nextView='';challenge=null;configPage=null;authState='password';authNote=t(authError.locked)
+ active=null;saved=[];resetBasket();pendingMove=null;rings=[];callReady=false
+ d={rev:-1,places:[],listings:[],blocks:[],jobs:[],events:[]}
+ me=customer?{role:ROLE,signedIn:false,id:'visitor'}:null
+ screen='signin';render();getLogin()
 }
 async function disconnect(){
  if(live)await hangup()
@@ -877,7 +898,7 @@ async function boot(){
  }else{render();if(!admin)getLogin()}
  try{
   await api('sync')
-  if(!active)readAddresses()
+  if(customer&&(me.signedIn||!active))readAddresses()
   if(!customer&&me.signedIn)screen=landing
   if(isAuth()&&customer)return
   if(!document.querySelector('main input:focus,main textarea:focus')&&(customer||me?.signedIn))render()
@@ -905,7 +926,7 @@ async function refreshDesk(){
   }
  }catch(e){
   status(false)
-  if(e.message==='locked'){remember('');me=null;active=null;saved=[];resetBasket();screen='signin';render();getLogin()}
+  if(e.message==='locked'){expireAccount()}
  }finally{polling=false}
 }
 window.addEventListener('online',refreshDesk)
@@ -939,7 +960,7 @@ function authUI(){
  '<p id="authNote" role="status">'+e(authNote)+'</p>'+
  (google?phone+'<div id="googleBtn"></div><details><summary>'+t('Use an existing password|పాస్‌వర్డ్ వాడండి|मौजूदा पासवर्ड')+'</summary>'+goPass+'</details>':
  goPass+(admin?'':btn('authMode',create?t('Already registered? Sign in|ఇప్పటికే ఖాతా ఉందా?|पहले से खाता है? साइन इन करें'):t('New here? Create account|కొత్త ఖాతా సృష్టించండి|नया खाता बनाएँ'),'flat full')))+
- (!admin&&!challenge?'<div id="refreshAccount">'+btn('retryLogin',t('Refresh sign-in options|మళ్లీ ప్రయత్నించండి|फिर प्रयास करें'),'compact flat')+'</div>':''),
+ (!admin&&(!challenge||challenge.client)?'<div id="refreshAccount">'+btn('retryLogin',t('Refresh sign-in options|మళ్లీ ప్రయత్నించండి|फिर प्रयास करें'),'compact flat')+'</div>':''),
  'box authSheet')
 }
 const signOut=()=>btn('logout',t('Sign out|లాగ్ అవుట్|साइन आउट'),'danger full')
@@ -982,7 +1003,7 @@ function render(){
  let page=screen==='home'&&!active?'location':screen
  const pages=customer?{home:homeUI,location:locationUI,address:addressUI,map:mapUI,cart:cartUI,detail:detailUI,catalog:catalogUI,checkout:checkoutUI,review:reviewUI,health:healthUI,guide:guideUI,lesson:lessonUI,job:jobUI,jobs:jobsUI,signin:authUI,more:moreUI}:provider?{work:workUI,job:jobUI,signup:providerUI,roster:providerUI,listings:listingUI,device:deviceUI}:{admin:adminUI,zone:zoneUI,job:jobUI,ledger:ledgerUI,device:deviceUI}
  let content=isAuth()?authUI():(!nav.includes(screen)?line(btn('back',icon('back',19)+T('back'),'flat compact'),btn('refresh',T('refresh'),'flat compact')):'')+(pages[page]||pages[landing])()
- $('app').innerHTML='<header>'+logo+select('lang','',[['0','English'],['1','తెలుగు'],['2','हिन्दी']],lang)+'</header><div class="roleBar '+ROLE+'"><b>'+intro()+'</b><span>'+(customer?(me.signedIn?t('Pay after service|పని తరువాత చెల్లింపు|काम के बाद भुगतान'):btn('signIn',signLabel(),'quickLogin')):t('GramSetu|గ్రామసేతు|ग्रामसेतु'))+'</span><b id="status"></b></div><div id="updates"></div><main>'+content+'</main>'+(me&&!isAuth()?'<nav class="bar '+ROLE+'">'+nav.map(k=>go(k,icon(k)+T(k)+(k==='work'&&d.jobs.some(j=>['requested','enquiry'].includes(j.state))?' • '+d.jobs.filter(j=>['requested','enquiry'].includes(j.state)).length:''),page===k?'sel':'')).join('')+'</nav>':'')
+ $('app').innerHTML='<header>'+logo+select('lang','',[['0','English'],['1','తెలుగు'],['2','हिन्दी']],lang)+'</header><div class="roleBar '+ROLE+'"><b>'+intro()+'</b><span>'+(customer?(me?.signedIn?t('Pay after service|పని తరువాత చెల్లింపు|काम के बाद भुगतान'):btn('signIn',signLabel(),'quickLogin')):t('GramSetu|గ్రామసేతు|ग्रामसेतु'))+'</span><b id="status"></b></div><div id="updates"></div><main>'+content+'</main>'+(me&&!isAuth()?'<nav class="bar '+ROLE+'">'+nav.map(k=>go(k,icon(k)+T(k)+(k==='work'&&d.jobs.some(j=>['requested','enquiry'].includes(j.state))?' • '+d.jobs.filter(j=>['requested','enquiry'].includes(j.state)).length:''),page===k?'sel':'')).join('')+'</nav>':'')
  $('lang').setAttribute('aria-label','Language • భాష • भाषा');status(online)
  if(page==='map')setupMap()
  if(isAuth())showGoogle()

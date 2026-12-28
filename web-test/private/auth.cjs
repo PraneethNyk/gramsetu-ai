@@ -28,8 +28,8 @@ function accounts(store,env,verify=googleIdentity){
   const {client}=await config.read()
   const admin=role==='admin'
   const email=String(b.email||'').trim().toLowerCase()
-  if(attempts.size>2000)for(const [k,r] of attempts)if(r.expires<=now)attempts.delete(k)
   const bucket=admin?'admin':role+'_'+ip,now=Date.now()
+  if(attempts.size>2000)for(const [k,r] of attempts)if(r.expires<=now)attempts.delete(k)
   const a=attempts.get(bucket)||{tries:0,expires:now+300000}
   if(a.expires<now){a.expires=now+300000;a.tries=0}
   check(a.tries<(admin?6:18)&&working<5,'limit')

@@ -19,11 +19,11 @@ const {hash}=require('./google.cjs')
 const endpoint='https://gramsetu-ai-admin-private.onrender.com'
 const openStore=require('./store.cjs')
 const {passwordHash}=require('./auth.cjs')
-async function fixture(){
+async function fixture({client,identity}={}){
  const servers=[],origins={},cert=credentials()
  const pass=randomBytes(24).toString('hex'),replacement=randomBytes(24).toString('hex')
  const email='owner@example.invalid'
- const env={GS_OPERATOR_EMAIL_SHA256:hash(email),GS_ADMIN_PASSWORD_HASH:await passwordHash(pass),GS_TEAM_SECRET:randomBytes(32).toString('hex')}
+ const env={GOOGLE_CLIENT_ID:client,GS_OPERATOR_EMAIL_SHA256:hash(email),GS_ADMIN_PASSWORD_HASH:await passwordHash(pass),GS_TEAM_SECRET:randomBytes(32).toString('hex')}
  const store=await openStore({dbfile:':memory:'})
  const start=async(role,handler)=>{
   const srv=https.createServer(cert,handler)
@@ -37,7 +37,7 @@ async function fixture(){
   await start(role,(req,res)=>listener(req,res))
   if(role==='customer')listener=(req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end(html(role))}
   else{
-   const s=operator({role,env,store,origins,html:html(role)})
+   const s=operator({role,env,store,origins,identity,html:html(role)})
    listener=(req,res)=>s.emit('request',req,res)
   }
  }

@@ -283,7 +283,7 @@ function zoneUI(){const p=area(aId);if(!p)return adminUI()
 async function run(fn){
  if(netBusy)return
  netBusy=true
- try{await fn()}catch(err){if(err.message==='locked'){remember('');me=null;screen='signin';render();getLogin();return}if(server&&['stale','busy','price'].includes(err.message)){try{await api('session');render()}catch{}}
+ try{await fn()}catch(err){if(err.message==='locked'){expireAccount();return}if(server&&['stale','busy','price'].includes(err.message)){try{await api('session');render()}catch{}}
  toast(t(errors[err.message]||errors.invalid));if(!errors[err.message]&&err.name!=='Error')console.error(err)}
  finally{netBusy=false}
 }

@@ -38,6 +38,8 @@ jobs:
           node web-test/build-web.cjs --check
       - name: Verify three browser roles, approval, availability and code-free orders
         run: NODE_PATH="$PWD/qa-tools/node_modules" node web-test/verify.cjs
+      - name: Exercise simulated Google sign-in on both 360px clients
+        run: NODE_PATH="$PWD/qa-tools/node_modules" node web-test/google-ui.cjs
       - name: Check live services when explicitly triggered
         if: github.event_name == 'workflow_dispatch'
         run: node web-test/published.cjs
