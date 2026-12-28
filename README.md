@@ -8,9 +8,39 @@ A farmer in Wanaparthy needs a tractor for three acres. Ravi offers 7:00 AM at �
 
 [**Download the 15-second phone demo**](https://github.com/PraneethNyk/gramsetu-ai/releases/download/checkpoint-2-51951306893-1/checkpoint-2.mp4) · [GitHub release](https://github.com/PraneethNyk/gramsetu-ai/releases/tag/checkpoint-2-51951306893-1) · [Recording workflow](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/51951306893)
 
-Play with sound. In this 1080 × 1920 mobile browser recording, the farmer switches to Telugu and hears Sarvam Bulbul read the quote for three acres aloud before tapping confirm. The booking uses sample providers and prices.
+Play with sound. In this 1080 × 1920 mobile browser recording, the script selects Telugu, plays the Sarvam Bulbul quote for three acres and taps confirm. The booking uses sample providers and prices.
 
-## Checkpoint 3 · Try it on a phone
+## Village 2.1 on Android and the web
+
+[**Install the Android APK**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/village/GramSetu-Village.apk) · [**Save the web app**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/village/index.html) · [**Download the complete Village source**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/village/GramSetu-Village.zip) · [Business and technical guide](GramSetu-Guide.pdf)
+
+For Android 8+ with a current WebView, open the APK from Downloads and launch **GramSetu 2.1**. It installs separately from both earlier versions. Alternatively, extract the Village ZIP and open **index.html** in Chrome. The website and APK use the same bundled interface. The direct HTML link may display source in a browser. Save the file locally or use the ZIP.
+
+### Try the cancellation flow
+
+1. Choose తెలుగు, हिन्दी or English. Select Tractor and keep three acres, tomorrow at 7 AM.
+2. Review Ravi’s ₹3,600 quote. Play the spoken price before confirming.
+3. Try a provider cancellation, then open **My requests**. The list shows Latha’s new ₹3,750 offer at 7:30 AM alongside the cancelled price and time. Reopen it to accept or decline. The app remembers that a decision is pending after a restart when local storage is available.
+4. Explore **Find work** or **Guidance**. Clear local activity in **My requests** before sharing a phone. **Start over** only returns to the language screen.
+
+| What you can try | What the prototype uses |
+| --- | --- |
+| Farm and household requests | Tractor, harvester, farm workers, school uniforms, carpentry, electrical work, plumbing, home help and pump repair. Sample areas are Wanaparthy, Gopalpet and Pebbair. |
+| Worker view | Choose a skill and availability. Take, skip, release or complete an example job. This list is separate from resident bookings. |
+| Guidance | Save a three-step checklist for farm advice, study, public exams, pension, banking or certificates. No applications are filed. |
+| Trust and privacy | Review changed terms, confirm completion, rate a job, report a problem or clear activity. All activity is local. No provider or support desk receives it. |
+
+[Android 11 test for this release](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52226487770) · [Automated Telugu screen recording](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/GramSetu-Android-QA.mp4) · [Build, checksums and test instructions](village/README.md) · [Reviewable interface source](village/source.html.in)
+
+The Village ZIP includes 88 simulated interface checks. An Android emulator separately installs the signed package, switches to Telugu, opens Tractor, confirms a sample offer and opens Find work. The walkthrough is a silent automated test. It provides no first-time user feedback.
+
+### How the two versions use voice
+
+**Village 2.1** bundles 12 [authenticated Bulbul recordings](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52146869759). Stored price audio is used for the matching tractor example. Other cases show the exact amount alongside general recorded guidance. Android can optionally call the phone's own speech service for dictation and dynamic reading. A simple local parser fills a draft for review. There are no live Sarvam calls from the APK.
+
+**The server prototype below** has four service categories, a transactional booking engine and optional authenticated Sarvam speech and language APIs. It runs independently from Village. Both versions use simulated fulfilment and pricing.
+
+## Archived Checkpoint 3 build
 
 [**Android test APK**](https://github.com/PraneethNyk/gramsetu-ai/raw/refs/heads/main/field/GramSetu-AI.apk) · [**Download the standalone web app**](https://github.com/PraneethNyk/gramsetu-ai/raw/refs/heads/main/index.html) · [Build and test guide](field/README.md) · [Sarvam audio run](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52146869759)
 
@@ -80,7 +110,7 @@ python -m unittest discover -s tests -v
 
 The 22 local tests use isolated databases and mocked Sarvam responses. They cover conflicting reservations, retries, invalid approvals, quote expiry, recovery, disputes and malformed audio. For an optional live round trip, set SARVAM_API_KEY privately and run `python tools/voice_check.py`. It synthesizes three example requests, transcribes them and checks four fields. This does not measure accuracy on human voices.
 
-[Latest multilingual check](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/51951965158) · The latest live test matched the service, acreage, date and time for all three scripted requests, one each in Telugu, Hindi and English. It used synthetic speech. Earlier tests missed some fields, so the app keeps the transcript editable and asks the user to check the details. This test runs independently from the recording via [voice-check.yml](.github/workflows/voice-check.yml).
+[Latest multilingual check](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/51951965158) · The linked December 26 test matched the service, acreage, date and time for all three scripted requests, one each in Telugu, Hindi and English. It used synthetic speech. Earlier tests missed some fields, so the app keeps the transcript editable and asks the user to check the details. This test runs independently from the recording via [voice-check.yml](.github/workflows/voice-check.yml).
 
 To make a 15-second recording, run **record-checkpoint.cmd** on Windows. On other platforms run the following after installing the app dependencies.
 
@@ -98,4 +128,4 @@ The [GitHub workflow](.github/workflows/checkpoint.yml) uses a repository secret
 
 The Python service is a loopback-only prototype. A browser session cookie separates local requests, with no production login, provider authentication or real identity verification. Dates use Indian Standard Time. The same session can review up to 20 recent requests. Starting fresh recording sessions does not change your local database.
 
-Before a field pilot, add worker-side acceptance, authenticated access, a staffed follow-up process, shared-phone privacy and a data retention policy. In Wanaparthy, the first question for a participant is “Who is coming now, at what time, and how much will you pay?” Record the answers with consent before claiming any benefit. The longer-term plan includes a worker job board, guidance for students and government job aspirants, and referrals to authorized pension and banking services. None of these is connected to a live institution.
+The next field trial should start with one village and one service. Ask a consenting adult who has never seen the product to try it without coaching. Afterwards, ask which operator would arrive, when and for how much. Observe the response before drawing any conclusion about usability. Real operations require provider onboarding, availability checks, safeguarded accounts and a staffed process for unresolved jobs. See the [pilot plan and technical walkthrough](GramSetu-Guide.pdf).
