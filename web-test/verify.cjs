@@ -11,6 +11,8 @@ async function run(){
   page.on('pageerror',e=>{errors.push(e.name);console.log('UI problem',role,e.name,e.message.slice(0,100))})
   await page.goto(db.origins[role]+'/')
   await page.waitForSelector('main button')
+  await page.waitForFunction(()=>document.querySelector('#status')?.textContent==='Connected')
+  console.log('PASS signed-out connected status',role)
   assert(!/access code|tester|invite|no money|sample booking|pairing/i.test(await page.locator('body').innerText()))
   return page
  }
@@ -28,7 +30,14 @@ async function run(){
  }
  try{
   const [a,p,c]=await Promise.all(['admin','provider','customer'].map(open))
-  await a.fill('#accountEmail',db.email);await a.fill('#accountPassword',db.pass)
+  await a.fill('#accountEmail',db.email)
+  await a.evaluate(()=>window.dispatchEvent(new Event('offline')))
+  await a.waitForFunction(()=>document.querySelector('#status').textContent==='Reconnecting…')
+  await a.evaluate(()=>window.dispatchEvent(new Event('online')))
+  await a.waitForFunction(()=>document.querySelector('#status').textContent==='Connected')
+  assert.equal(await a.inputValue('#accountEmail'),db.email)
+  console.log('PASS signed-out Admin connection recovery preserves the email')
+ await a.fill('#accountPassword',db.pass)
   await submit(a,'account')
   await a.fill('#newPassword',db.replacement);await a.fill('#accountPassword',db.pass)
   await submit(a,'account')

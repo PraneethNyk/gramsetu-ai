@@ -3,7 +3,7 @@ const endpoint='https://gramsetu-ai-admin-private.onrender.com'
 const peerOptions={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}}
 const stamp=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
 const sessionName='gs5.'+ROLE+'.session'
-let session='',nextView='',rings=[],polling=false,online=false,authState='password',customerEmail='',challenge=null,authNote='',loadingAccount=false
+let session='',nextView='',rings=[],polling=false,online=null,authState='password',customerEmail='',challenge=null,authNote='',loadingAccount=false
 try{session=sessionStorage.getItem(sessionName)||''}catch{}
 function remember(token){
  session=token||''
@@ -12,7 +12,7 @@ function remember(token){
 function status(ok){
  online=ok
  const el=$('status')
- if(el)el.textContent=ok?t('Connected|కలిసింది|जुड़ा'):t('Reconnecting…|మళ్లీ కలుస్తోంది|फिर जुड़ रहा है…')
+ if(el)el.textContent=ok===null?t('Connecting…|కలుస్తోంది…|जुड़ रहा है…'):ok?t('Connected|కలిసింది|जुड़ा'):t('Reconnecting…|మళ్లీ కలుస్తోంది|फिर जुड़ रहा है…')
 }
 const authError={
  oauthFormat:'Enter the public web client ID ending in .apps.googleusercontent.com',
@@ -39,7 +39,8 @@ async function wire(op,body={}){
   response=await res.json()
  }catch{status(false);throw Error('offline')}finally{clearTimeout(timer)}
  if(response.error){
-  if(response.error==='offline')status(false)
+  // The staff API returns "locked" before authentication. This is a healthy reply.
+  status(response.error!=='offline')
   throw Error(response.error)
  }
  if(response.me&&response.me.role!==ROLE)throw Error('forbidden')
@@ -154,12 +155,24 @@ async function boot(){
   if(isAuth()&&customer)return
   if(!document.querySelector('main input:focus,main textarea:focus')&&(customer||me?.signedIn))render()
  }catch(err){
-  if(err.message==='locked'){remember('');if(customer){await api('sync').catch(()=>{});render()}else {me=null;render()}}
+  if(err.message==='locked'){
+   if(me?.signedIn||netBusy)return
+   remember('')
+   if(customer){await api('sync').catch(()=>{});if(!isAuth())render()}
+   // Keep any email, password or mobile number entered while the service was waking.
+  }
   else if(!me?.signedIn){status(false);toast(t(errors.offline))}
  }
 }
 async function refreshDesk(){
- if(!me||isAuth()||netBusy||polling||document.hidden)return
+ if(netBusy||polling||document.hidden)return
+ if(!me||isAuth()){
+  if(online===false&&navigator.onLine&&!loadingAccount){
+   polling=true
+   try{if(admin)await wire('config');else await getLogin()}catch{}finally{polling=false}
+  }
+  return
+ }
  polling=true
  try{
   const before=d.rev,id=me.id
@@ -176,8 +189,8 @@ async function refreshDesk(){
    }
   }
  }catch(e){
-  status(false)
-  if(e.message==='locked'){expireAccount()}
+  if(e.message==='locked')expireAccount()
+  else if(e.message==='offline')status(false)
  }finally{polling=false}
 }
 window.addEventListener('online',refreshDesk)
