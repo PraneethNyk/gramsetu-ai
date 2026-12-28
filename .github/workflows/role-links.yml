@@ -23,4 +23,5 @@ jobs:
       - name: Test public access and synthetic cross-device booking
         run: |
           npm ci --ignore-scripts --no-audit --no-fund --prefix role-pilot
+          node web-test/private/check.cjs
           NODE_PATH="$PWD/role-pilot/node_modules" node web-test/verify.cjs

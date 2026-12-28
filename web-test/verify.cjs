@@ -1,7 +1,7 @@
 // Fetch the public customer page as data, compare it to the checked-in build and
 // run isolated operator windows from local release files. No real data is used.
 const fs=require('node:fs'),{chromium}=require('playwright'),assert=require('node:assert/strict')
-const link='https://raw.githack.com/PraneethNyk/gramsetu-ai/main/web-test/customer.html'
+const link='https://gramsetu-ai-customer-pilot.onrender.com/'
 async function run(){
  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome'})
  try{
@@ -10,7 +10,8 @@ async function run(){
   if(res?.ok&&res.headers.get('content-type').includes('text/html')){
    external=Buffer.from(await res.arrayBuffer()).equals(fs.readFileSync('web-test/customer.html'))
   }
-  console.log(external?'Public customer HTML matches signed package UI':'Use the local copy. Customer CDN unavailable or changed.',res?.status)
+  console.log(external?'Public customer HTML matches signed package UI':'Use the local copy. Customer site unavailable or changed.',res?.status)
+  assert(external,'Expected published customer app')
   let pages=[]
   for(const role of ['admin','provider','customer']){
    const page=await browser.newPage({viewport:{width:390,height:844}})
