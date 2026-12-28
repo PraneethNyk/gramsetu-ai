@@ -22,5 +22,7 @@ jobs:
           for role in Customer Provider Admin; do
             cmp "$p/GramSetu-$role.apk" "three APKs/GramSetu-$role.apk"
             cmp "web-test/${role,,}.html" <(unzip -p "$p/GramSetu-$role.apk" assets/index.html)
+            cmp "web-test/${role,,}.html" "$p/${role,,}.html"
             echo "PASS $role APK and Web build match"
           done
+          node "$p/web-private/check.cjs"

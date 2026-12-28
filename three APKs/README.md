@@ -1,3 +1,26 @@
+### Three-app test release
+
+[**Download all three APKs, source and tests**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Start here](README.md) · [Signature and booking tests](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52326384630) · [Android 11 emulator](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52326866836)
+
+| Role | Android installer | Web client |
+| --- | --- | --- |
+| Customer | [GramSetu-Customer.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Customer.apk) | [Open the public customer test](https://gramsetu-ai-customer-pilot.onrender.com) |
+| Provider | [GramSetu-Provider.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Provider.apk) | [Private Provider](https://gramsetu-ai-provider-private.onrender.com) |
+| Admin | [GramSetu-Admin.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Admin.apk) | [Private Admin](https://gramsetu-ai-admin-private.onrender.com) |
+
+### Get the three apps talking
+
+1. On a laptop, open **Private Admin**. In the owner's Render dashboard, select the corresponding service and open **Environment**. Copy the value of `GS_OPERATOR_PASS` into that site's sign-in form. Each staff site has a different pass. Keep both private. Alternatively, open the local `dist/admin.html` from the [web kit](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Role-Kit.zip) or use the Admin APK. Only one Admin instance should host the test.
+2. Leave Admin open, connected and in the foreground. Open **Access**. Choose **New one-use code** and use it within five minutes in the Provider APK. For the Provider website, first sign in with the Provider site's own private pass. A provider session lasts 12 hours. A new staff website login can be necessary after a server restart.
+3. Give the tester only the public customer link or the Customer APK and the **customer invite** from Admin. The tester can browse without a code. Invite access unlocks booking. For a separate guided demo, the optional sample address in Wanaparthy has test inventory.
+4. Use the same Admin device, browser profile and origin for the whole session. Each separate Admin installation or profile has its own private test group. Keep the host active. If it is closed, the clients disconnect. Reopening the same profile restores its saved state. The prices and crews are illustrative. No money is transferred.
+
+**What runs where.** GitHub stores the release and tests. Render delivers the customer interface and protects both operator web pages with a server-side access check. The Admin browser or phone holds the shared test data. The six clients can mix web and Android in the same test group. They communicate through direct WebRTC connections and public PeerJS signalling. Restricted networks can block direct connections. Use synthetic data only.
+
+**Voice and guidance.** The in-app audio channel uses WebRTC. Device speech and built-in job guidance are available without a model credential. The Node server in the source kit has separate, optional Sarvam integrations. Authenticated model explanations and automated outbound calls are disabled in this release.
+
+[Read the test steps](README.md) · [Review the cross-device test](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52328284088) · [Source](../role-pilot)
+
 # GramSetu AI · Getting the pilot running
 
 ## Start here
@@ -26,19 +49,3 @@ The downloadable clients sync with the active Admin device through WebRTC. They 
 The separate server package offers an online HTTP mode with its own store and sessions. Keep hosted clients in one hosted test, and standalone clients in one device-hosted test. The standalone clients have built-in guidance, device speech and private audio. Server-side Sarvam chat and outbound calls require their own authenticated setup and permissions. A local summary is not a Sarvam response.
 
 Android 8 or newer and a recent Android System WebView are required. The APKs are test-signed and have separate package identifiers. A future test build might require uninstalling a previous build signed with a different test key. Uninstalling clears that app’s local session and can remove Admin data. Check the SHA-256 file before installing.
-
-### Three-app test release
-
-[**Download all three APKs, source and tests**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Start here](README.md) · [Signature and booking tests](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52326384630) · [Android 11 emulator](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52326866836)
-
-| Role | Android installer | Web client |
-| --- | --- | --- |
-| Customer | [GramSetu-Customer.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Customer.apk) | [Open the public customer test](https://raw.githack.com/PraneethNyk/gramsetu-ai/main/web-test/customer.html) |
-| Provider | [GramSetu-Provider.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Provider.apk) | [Download provider.html](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/web-test/provider.html) |
-| Admin | [GramSetu-Admin.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Admin.apk) | [Download admin.html](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/web-test/admin.html) |
-
-Open the Admin app on your laptop or phone and leave it connected. Open **Access**. Give the tester only the Customer link and customer invite. Pair the separate Provider app using the one-use provider code. To use an operator web file, save it locally and open it in Chrome. If your browser displays source code, extract the files from the [web kit](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Role-Kit.zip) and open the matching page in `dist`.
-
-The downloadable pilot runs on a single owner's Admin device. Operator software can be downloaded publicly. Your test data and the codes for your active test stay under your control. A second Admin installation starts a separate workspace. The public customer page uses a third-party preview CDN. Use a private browser window, sample details and a disposable invite. Keep provider and admin codes out of the customer page.
-
-There are 38 catalogue entries across farm work, home help, construction, repairs, solar, fertilizer and local skills. A separate guidance section covers study and jobs. Test-only rates and receipts apply. No real funds are transferred. In-app calls and guidance work independently of the optional server-side Sarvam configuration.
