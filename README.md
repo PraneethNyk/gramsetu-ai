@@ -1,5 +1,26 @@
 # GramSetu AI
 
+**Choose the village where the work needs to happen. Book for yourself or a family member. Pay once the work is complete.**
+
+## GramSetu 3.0 • Android and web pilot
+
+[**Download Android APK**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/GramSetu-3.apk) · [**Complete kit with source and tests**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/GramSetu-3-Kit.zip) · [**Download web app**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/GramSetu-3.html) · [**Launch guide**](GramSetu-Launch-Guide.pdf)
+
+Open the APK on an Android 8+ test phone with an up-to-date WebView. Or extract the kit and open **index.html** in a modern browser. The HTML link may display source until saved. Use English, Telugu or Hindi.
+
+- **Residents** can search by place or postal PIN, use GPS, set a map pin and save a service address. An unserved area can request activation. The optional sample offers 24 services across agriculture, house help, repairs and local skills.
+- **Providers** join from Earn, choose travel villages, set a price and availability and apply for review. A job moves from acceptance through completion to customer approval and a separate payment receipt. Disputes freeze settlement.
+- **Administrators** approve providers and manage coverage, individual services, nearby villages, health contacts and external payment records. Open Account → GramSetu Admin or the separate launcher. In practice, switch roles from a booking to try both sides.
+- **Health** offers directory contact and a dialler handoff. Confirm local coverage first. Do not call health or emergency numbers for testing.
+
+The APK and portable web page are single-device practice builds. All rates and listings are illustrative. Cash and manual settlements record external actions. No funds are moved. The kit includes an authenticated Node 24 and SQLite pilot for separate users. Extract it and follow README.md and docs/OPERATIONS.md. The opt-in Sarvam outbound adapter is disabled by default and tested with a simulated transport. It has not placed a live call.
+
+The postal index adapts [GeoNames](https://www.geonames.org/export/zip/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Coordinates are approximate. [OpenStreetMap attribution](https://www.openstreetmap.org/copyright) · [District directory](https://wanaparthy.telangana.gov.in/medical-health/).
+
+---
+
+## Earlier hackathon builds and recordings
+
 **Hear the quote before you book. Decide again if anything changes.**
 
 A farmer in Wanaparthy needs a tractor for three acres. Ravi offers 7:00 AM at ₹3,600, then cancels. Latha can come at 7:30 AM for ₹3,750. GramSetu shows both offers and waits for a new decision. The farmer decides whether to pay ₹150 more and wait another 30 minutes.
