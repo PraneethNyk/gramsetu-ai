@@ -1,5 +1,6 @@
 // Fetch the public customer page as data, compare it to the checked-in build and
-// run isolated operator windows from local release files. No real data is used.
+// sign in to isolated HTTPS replicas of the operator sites with disposable passes.
+const openStaff=require('./private/browser.cjs')
 const fs=require('node:fs'),{chromium}=require('playwright'),assert=require('node:assert/strict')
 const link='https://gramsetu-ai-customer-pilot.onrender.com/'
 async function run(){
@@ -14,16 +15,15 @@ async function run(){
   assert(external,'Expected published customer app')
   let pages=[]
   for(const role of ['admin','provider','customer']){
-   const page=await browser.newPage({viewport:{width:390,height:844}})
+   const page=role==='customer'?await browser.newPage({viewport:{width:390,height:844}}):await openStaff(browser,role)
    page.setDefaultTimeout(27000)
    page.on('pageerror',e=>console.log('Browser issue',role,e.name))
-   const local='file://'+process.cwd()+'/web-test/'+role+'.html'
    if(role==='customer'&&external){
     await page.route(link,async route=>{const response=await route.fetch();if(!(await response.body()).equals(fs.readFileSync('web-test/customer.html')))throw Error('Content changed');await route.fulfill({response})})
     await page.goto(link)
-   }else await page.goto(local)
+   }
    await page.waitForSelector('main button')
-   console.log('PASS opened',role,role==='customer'&&external?'HTTPS':'local file')
+   console.log('PASS opened',role,role==='customer'&&external?'public HTTPS':'loopback HTTPS')
    pages.push(page)
   }
   const [a,p,c]=pages
