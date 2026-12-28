@@ -99,6 +99,54 @@ async function run(){
   assert((await ai('assist',{job:j.id})).answer)
   await assert.rejects(ai('speak',{text:'work'}),/limit/)
   console.log('PASS simulated Google identity, Sarvam speech, explanations, consent and daily limit')
+  const act=async(role,auth,id,op,rest={})=>{
+   const before=GS.by((await read(role,auth)).jobs,id)
+   return cmd(role,auth,{op,id,rev:before.rev,...rest})
+  }
+  await assert.rejects(act('customer',c,j.id,'paidByUser'),/state/)
+  await act('provider',s,j.id,'go')
+  await assert.rejects(act('provider',s,j.id,'start'),/early/)
+  // Advance only this isolated test process, never the deployed service or real jobs.
+  const clock=Date.now
+  try{
+   Date.now=()=>Date.parse(j.date+'T07:00:00+05:30')
+   await act('provider',s,j.id,'start')
+   await act('provider',s,j.id,'finish')
+  }finally{Date.now=clock}
+  await act('customer',c,j.id,'issue',{reason:'Check final work'})
+  await assert.rejects(act('customer',c,j.id,'complete'),/state/)
+  await act('admin',admin,j.id,'resolve',{reason:'Both sides agreed'})
+  await act('customer',c,j.id,'complete')
+  await act('customer',c,j.id,'paidByUser')
+  await act('provider',s,j.id,'release',{checked:true})
+  await act('customer',c,j.id,'rate',{stars:4})
+  await assert.rejects(act('provider',s,j.id,'release',{checked:true}),/state/)
+  const receipt=(await read('customer',c)).jobs[0]
+  assert.equal(receipt.state,'paid');assert.equal(receipt.receipt.amount,300)
+  assert.equal((await read('provider',s)).jobs[0].rating,4)
+  console.log('PASS early-start and early-payment guards, completion, dispute, cash receipt and rating')
+  const offer=async(token,service,price)=>{
+   const ref=(await cmd('provider',token,{...application,service,price})).result
+   await cmd('admin',admin,{...verify,id:ref})
+   return ref
+  }
+  const shop=await offer(s,'compost',200),haul=await offer(s2,'haul',400)
+  const stock=async()=>GS.by((await read('provider',s)).listings,shop).stock
+  await cmd('provider',s,{op:'stock',id:shop,stock:14})
+  const bundle={...order,date:GS.day(2),lines:[
+   {service:'compost',provider:shop,hour:7,total:2200,qty:11},
+   {service:'haul',provider:haul,hour:11,total:800,qty:2,bundle:true}
+  ]}
+  const invalid=structuredClone(bundle);invalid.lines[1].total=600
+  await assert.rejects(cmd('customer',c,invalid),/price/)
+  assert.equal(await stock(),14)
+  const pair=(await cmd('customer',c,bundle)).result
+  assert.equal(await stock(),3)
+  assert.equal(GS.by((await read('provider',s2)).jobs,pair[1]).total,800)
+  await act('customer',c,pair[0],'cancel')
+  assert.equal(await stock(),14)
+  assert.equal(GS.by((await read('provider',s2)).jobs,pair[1]).state,'cancelled')
+  console.log('PASS compost and tractor order, atomic stale-price rejection and stock restoration')
   await call('provider','logout',{},s);await assert.rejects(read('provider',s),/locked/)
   console.log('PASS account logout and revoked session',cfg.url?'PostgreSQL':'SQLite')
  }finally{await db.close()}
