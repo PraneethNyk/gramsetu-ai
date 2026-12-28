@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#075643">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>GramSetu AI</title>
+<link rel="icon" href="data:image/svg+xml;base64,@@ICON@@">
+<style>
+:root{--green:#075643;--ink:#123e33;--mut:#47675d;--mint:#e5f3e9;--gold:#ffcb63;--line:#cbded3;--paper:#fafbf7;--shadow:0 3px 0 #0a5b4510;color:var(--ink);font:17px/1.48 system-ui,'Noto Sans Telugu','Noto Sans Devanagari',sans-serif;background:#e7efe9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0}
+#shell{margin:0 auto;max-width:520px;background:var(--paper);min-height:100vh;min-height:100dvh;box-shadow:0 0 60px #194e3915;padding-bottom:env(safe-area-inset-bottom)}
+button{font:inherit;font-weight:700;color:var(--ink);background:white;cursor:pointer;min-height:51px;display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 14px;border:1.5px solid var(--line);border-radius:16px;box-shadow:var(--shadow);touch-action:manipulation;line-height:1.42}
+button:focus-visible{outline:3px solid #c37b0b;outline-offset:3px}
+@media(hover:hover){button:not([disabled]):hover{filter:brightness(.96);border-color:var(--green)}}
+button:active:not(:disabled){transform:translateY(1px);box-shadow:none}
+button[disabled]{opacity:.38;cursor:default}
+svg{display:block;flex-shrink:0}
+header{padding:calc(12px + env(safe-area-inset-top)) 18px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:-.8px;font-size:1.2rem;white-space:nowrap}
+.brand img{width:37px;height:37px;border-radius:10px}
+.sub{display:block;font-size:.82rem;font-weight:500;line-height:1.5;color:var(--mut)}
+.small{font-size:.86rem;min-height:45px;padding:7px 11px;border-radius:14px;gap:6px}
+.plain{border:0;background:none;box-shadow:none;color:var(--green);padding:9px 6px}
+.lang{padding:7px 12px;border:1px solid var(--line);border-radius:100px;display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--green);font-weight:700}
+main{padding:0 19px 15px}
+h1,h2,p{margin:0}
+h1{font-size:1.53rem;font-weight:770;line-height:1.28;letter-spacing:-.035em;margin:6px 0 12px;text-wrap:balance}
+:lang(te) h1,:lang(hi) h1{letter-spacing:0;line-height:1.49}
+h2{font-size:1.04rem;margin:19px 0 10px;line-height:1.4}
+main:focus,h1:focus{outline:none}
+.welcome{position:relative;background:#ffedc4;border-radius:23px;overflow:hidden;isolation:isolate}
+.welcome svg{width:100%;height:auto}
+.welcome + h1{font-size:1.44rem;margin:20px 0 14px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.column{display:grid;gap:11px;margin:13px 0}
+.locale{width:100%;text-align:left;padding:12px 15px;justify-content:start;gap:15px;font-size:1.13rem;border-radius:18px}
+.locale span:nth-child(2){flex:1}
+.letter{width:46px;height:46px;display:grid;place-items:center;background:#dfefe0;color:#075643;border-radius:14px;font-weight:750;font-size:1.35rem}
+.locale:nth-child(2) .letter{background:#fff0cc;color:#8d4e06}
+.locale:nth-child(3) .letter{background:#e5effd;color:#2b5483}
+footer{color:var(--mut);font-size:.83rem;display:flex;align-items:flex-start;justify-content:center;gap:7px;text-align:center;padding:0 15px 15px}
+footer svg{margin-top:1px}
+.primary{display:flex;width:100%;min-height:57px;background:var(--green);color:#fff;border-color:var(--green);box-shadow:0 3px 0 #013d2d;font-size:1.06rem}
+.sound{background:var(--mint);border-color:#c9e2d0;box-shadow:none;color:#075643;width:100%;padding:10px;font-size:.98rem}
+.sound.active{background:#ffe09a;color:#603c05;border-color:#ffc961}
+.place{font-size:.86rem;font-weight:650;display:flex;gap:5px;align-items:center;color:var(--mut);padding:3px 0}
+.banner{margin:5px 0 15px;padding:18px;color:white;background:var(--green);border-radius:21px}
+.banner h1{margin:0 0 14px}
+.banner .sound{background:#ffda84;color:#3d3212;border-color:#ffda84;justify-content:flex-start;padding:11px 14px}
+.services{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.service{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:5px;padding:11px 12px 14px;min-width:0;overflow-wrap:anywhere}
+.service b{font-size:1.02rem;line-height:1.4}
+.art{display:flex;align-items:center;justify-content:center;border-radius:13px;width:100%;height:79px;margin-bottom:4px;background:#e4f2e6}
+.art svg{width:110px;max-width:100%;height:77px}
+.harvester .art{background:#fff0d1}
+.workers .art{background:#e3f0fa}
+.tailor .art{background:#ffebe4}
+.text{color:var(--mut);font-size:.98rem}
+.top{display:flex;align-items:center;justify-content:space-between}
+.pill,.mark{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:.85rem;padding:5px 10px;background:var(--mint);color:var(--green);border-radius:12px}
+.mark{background:#fdefcc;color:#724204}
+.tile{border:1px solid var(--line);border-radius:20px;background:white;box-shadow:var(--shadow);padding:16px;margin:12px 0}
+.qty{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 0 4px}
+.qty button{font-size:1.65rem;width:54px;height:54px;line-height:1;border-radius:16px;background:var(--mint);font-weight:500}
+.qty output{font-size:1.6rem;font-weight:760}
+.choices{display:flex;gap:8px}
+.choices button{flex:1;font-size:.97rem;padding:11px 5px;min-width:0;display:block}
+button[aria-pressed=true]{background:var(--mint);border:2px solid var(--green);color:var(--green);padding:10px 4px}
+.choices .sub{margin-top:2px;font-size:.89rem;color:inherit}
+.total{font-size:1.78rem;letter-spacing:-.035em;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
+.money{border-top:1px dashed #b8d1c3;padding:12px 0 0;margin:13px 0 0}
+.actions{display:grid;gap:10px;margin-top:15px}
+.actions button{width:100%}
+.who{display:flex;gap:12px;align-items:center}
+.who b{font-size:1.18rem;display:block}
+.avatar{width:49px;height:49px;border-radius:50%;background:#fceabe;display:grid;place-items:center;flex-shrink:0;font-weight:780;font-size:1.24rem}
+.row{display:flex;justify-content:space-between;align-items:baseline;font-size:.98rem;gap:8px;margin-top:11px}
+.row span{color:var(--mut)}
+.row b{text-align:right}
+.note{background:#fff0cf;color:#744008;border-radius:15px;padding:12px 14px;font-weight:640;margin:10px 0 13px}
+.good{text-align:center;margin:4px 0 18px}
+.good svg{color:#087356;margin:14px auto 10px}
+.good h1{margin:8px 0}
+.muted{background:#edf1ed;color:#4c635b;border-radius:14px;padding:12px;margin:10px 0}
+.muted b{display:block}
+.switch{text-align:center}
+#status{font-size:.88rem;text-align:center;color:#a43e12}
+#status:empty{display:none}
+#status:not(:empty){margin-top:9px}
+.center{text-align:center}
+@media(max-width:365px){:root{font-size:16px}main{padding:0 12px 13px}header{padding-left:12px;padding-right:12px}.services{gap:9px}.service{padding:9px}.small{padding:7px}.row{font-size:.9rem}.art{height:65px}.art svg{height:62px}.tile{padding:13px}.brand{font-size:1.08rem}.locale{padding:9px 12px}.choices button{font-size:.93rem}}
+@media(max-height:720px){.welcome svg{height:147px;object-fit:cover}.welcome + h1{margin:12px 0}.locale{padding-top:8px;padding-bottom:8px}.banner{padding:14px}.service{gap:3px}.art{height:63px}.art svg{height:62px}h2{margin-top:12px}}
+@media(min-width:680px){body{display:grid;min-height:100vh;align-items:center;background:radial-gradient(ellipse at 10% 4%,#d1e7d8,transparent 55%),#edf3ea}#shell{margin:24px auto;min-height:0;width:465px;border-radius:30px;overflow:hidden}header{padding:20px 22px 15px}main{padding:0 23px 16px}footer{padding-bottom:20px}}
+@media(max-height:700px){
+ header{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px}
+ .top{min-height:43px}h1{margin:1px 0 6px}
+ .tile{padding:10px 12px;margin:7px 0}.money{margin-top:9px;padding-top:9px}
+ .row{margin-top:7px}.actions{gap:8px;margin-top:10px}.muted,.note{padding:8px 10px;margin:7px 0}
+ .choices button{padding-top:7px;padding-bottom:7px}
+ .good{margin-bottom:10px}.good svg{margin:5px auto 7px;width:42px;height:42px}
+ .primary{min-height:52px}.avatar{width:41px;height:41px}
+}
+nav{display:grid;grid-template-columns:repeat(4,1fr);position:sticky;bottom:0;z-index:3;background:#fff;border-top:1px solid var(--line);padding:5px 4px max(5px,env(safe-area-inset-bottom));gap:3px}
+nav button{padding:6px 2px;border:none;min-width:0;font-size:.8rem;gap:1px;flex-direction:column;box-shadow:none;border-radius:11px;overflow-wrap:anywhere}
+nav button span{font-size:1.4rem;line-height:1.1}nav .selected{color:#075643;background:#dfefe0}
+.skillGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.entry{text-align:left;justify-content:flex-start;gap:13px;padding:14px}
+.entry[aria-pressed]{padding:13px}.entry>span{font-size:1.55rem}
+textarea{font:inherit;resize:vertical;border:1px solid var(--line);border-radius:14px;padding:14px;width:100%;color:var(--ink)}
+.toolpic{font-size:2.3rem}
+.banner .choices{margin-top:10px}
+.banner .choices button{font-size:.9rem}
+.centerrow{display:flex;justify-content:center}
+.service .art{height:64px}
+.service .art svg{height:61px}
+small{font-size:.86rem}
+#extraStatus{color:#994216}
+.prior{border-top:1px dashed #b4c7bf;padding-top:7px;margin-top:6px}
+.entry>div{min-width:0;overflow-wrap:anywhere}
+.entry>div>b{display:block;margin-top:4px}
+.entry .mark{white-space:normal}
+#memory:empty{display:none}
+#memory{margin:5px 18px 10px}
+.letter{margin-right:12px}.locale{gap:0}
+nav button{font-size:.875rem}
+@media(max-width:365px){nav button{font-size:.875rem}.brand{white-space:normal}}
+@media(min-width:680px){#shell{overflow:visible}nav{border-radius:0 0 21px 21px}}
+
+#extraStatus:empty{display:none}
+</style>
+</head>
+<body>
+<div id="shell">
+<header><div class="brand"><img alt="" src="data:image/svg+xml;base64,@@ICON@@">GramSetu AI</div><div id="lang"></div></header>
+<div id="memory" role="status" class="note"></div><main id="app" tabindex="-1"></main>
+<footer id="foot"></footer><div id="tabs" style="display:contents"></div>
+</div>
+<noscript>Please open in Chrome with JavaScript enabled.</noscript>
+<script>
+'use strict';
+const images={
+voice:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>',
+stop:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18z"/>',
+pin:'<path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13z"/><circle cx="12" cy="9" r="2.6"/>',
+check:'<circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6.5"/>',
+safe:'<path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 12l2 2 5-5"/>',
+back:'<path d="m15 5-7 7 7 7"/>',close:'<path d="M5 5l14 14M19 5 5 19"/>',
+};
+function icon(id,n=22){return '<svg aria-hidden="true" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+images[id]+'</svg>'}
+function wheel(x,y,r){return '<g transform="translate('+x+' '+y+')"><circle r="'+r+'" fill="#203f39"/><circle r="'+r*.63+'" fill="#fff4cd"/><circle r="'+r*.32+'" fill="#ca843d"/></g>'}
+function tractor(){return '<path fill="#154f45" d="M20 46h63v9H20zM29 14h5v24h-5zm23 0h4v25h-4zm22 6h4v16h-4z"/><path d="M26 12h34l-2 5H24zM12 35h37v11H12zM53 29h31l5 17H53z" fill="#e46e34"/><path d="M16 36q12-9 24 0l10 11" fill="none" stroke="#d55429" stroke-width="5"/><path d="M57 35h16v4H57z" fill="#fba857"/><path fill="#ffebad" d="M82 32h5v5h-5z"/><path d="M34 18h16v12H34z" fill="#98c9bf"/>'+wheel(30,48,17)+wheel(77,54,11)}
+function viewArt(kind){
+if(more.includes(kind))return '<span aria-hidden="true" class="toolpic">'+['🔨','💡','🔧','🧹','⚙️'][more.indexOf(kind)]+'</span>';
+const v={tractor:tractor(),harvester:'<path fill="#c17829" d="M10 20h40l4 20H12z"/><path d="M18 21V9H5" stroke="#356051" stroke-width="5" fill="none"/><path d="M51 10h20l5 29H51z" fill="#325951"/><path fill="#bde1da" d="M55 14h13l3 17H55z"/><path d="M8 35h68v16H8z" fill="#d79c25"/><path d="M66 47l15-9 12 13-23 6z" fill="#b54d2b"/><path d="M80 39h15m-13 7h15m-12 7h14" stroke="#643f30" stroke-width="3"/>'+wheel(25,53,11)+wheel(57,49,16),
+workers:[0,1].map(i=>'<g transform="translate('+(i?39:0)+' '+(i?1:5)+')"><path d="M10 59Q9 36 30 36t21 23z" fill="'+(i?'#136751':'#bf563b')+'"/><circle cx="31" cy="25" r="14" fill="#74412e"/><path d="M21 24q3-11 17-6l3 9v4q-1 8-10 8-10 0-10-12z" fill="#c48150"/><path d="M16 20Q32-3 46 20" fill="#e9a432"/><path d="M12 20h38" stroke="#dd8c22" stroke-width="5" stroke-linecap="round"/><path d="M22 41l14 18" stroke="#fed281" stroke-width="6"/></g>').join(''),
+tailor:'<path d="M11 25q3-9 20-9h39q10 0 10 12v24H63V33H33v6H13z" fill="#1a6757"/><circle cx="68" cy="25" r="6" fill="#ffc05a"/><path d="M21 37v15M57 16V8" stroke="#263e38" stroke-width="3"/><path fill="#d7603d" d="M49 8h16v6H49zM6 49h51v9H6z"/><rect x="8" y="53" width="81" height="8" rx="3" fill="#2c5049"/><path d="M28 49h29l-5 15H23z" fill="#f4af4b"/><circle cx="82" cy="33" r="7" fill="none" stroke="#263e38" stroke-width="4"/>'};
+return '<svg aria-hidden="true" viewBox="0 0 100 72"><ellipse cx="50" cy="62" rx="43" ry="4" fill="#31594c" opacity=".14"/>'+v[kind]+'</svg>'}
+function village(){return '<svg viewBox="0 0 400 177" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffedc1"/><stop offset="1" stop-color="#ffd596"/></linearGradient></defs><path d="M0 0h400v177H0z" fill="url(#sky)"/><circle cx="280" cy="54" r="32" fill="#ffb13f"/><path d="M0 80Q50 27 119 58T277 73Q346 39 400 48V150H0Z" fill="#95b696"/><path d="M0 91Q104 60 213 89Q310 45 400 77v60H0z" fill="#548e71"/><g fill="#fff3ce"><path d="M228 72h38v24h-38zM310 68h48v24h-48z"/></g><path d="M221 74l24-16 27 16zm82-4 31-21 31 21z" fill="#b3552c"/><path d="M239 79h8v17h-8zM330 74h9v18h-9z" fill="#1b5848"/><g fill="#175d4b"><path d="M63 107q14-43 4-76l6-1q11 35 0 78zM376 93q-12-39-5-60l3 2q-5 26 9 65z"/><path id="fr" d="M69 33Q40 23 30 45q19-10 39-6Q50 45 50 63q14-19 23-24 18 5 25 22-1-17-19-27 14-4 32 6-10-17-34-11Q77 15 87 8 72 12 70 26 58 13 43 18q19 2 26 15z"/><use href="#fr" transform="translate(321 11) scale(.71)"/></g><path d="M0 102Q112 86 220 95T400 83V177H0Z" fill="#edc65a"/><path d="M0 113Q131 91 400 117L400 177H0Z" fill="#92bd5e"/><path d="M0 145Q119 93 400 136v41H0Z" fill="#267453"/><path d="M17 177q68-54 195-58-77 12-146 58zm94 0q39-34 119-58-65 32-74 58zm112 0q-8-25 25-58-12 31 16 58zm110 0-66-56 124 56" fill="#5da766"/><path d="M0 133q142-48 400-8" fill="none" stroke="#f6dc89" stroke-width="11"/><g transform="translate(117 34) scale(1.36)">'+tractor()+'</g><g stroke="#476a55" fill="none" stroke-linecap="round" stroke-width="2"><path d="M152 24q6-1 9 4 3-6 9-6m20 16q5-1 8 4 3-5 8-5M209 13q5 0 7 4 3-4 7-4"/></g></svg>'}
+const words = {};
+`
+lang|English|తెలుగు|हिन्दी
+demo|Practice only. No real booking or payment.|ఇది డెమో మాత్రమే. నిజమైన బుకింగ్ లేదా చెల్లింపు జరగదు.|यह सिर्फ़ डेमो है। असली बुकिंग या भुगतान नहीं होगा।
+where|Wanaparthy|వనపర్తి|वनपर्ती
+sample|Demo|డెమో|डेमो
+home|What do you need?|మీకు ఏం కావాలి?|आपको क्या चाहिए?
+listen|Hear four services · Sarvam|నాలుగు సేవలు వినండి · Sarvam|चार सेवाएँ सुनें · Sarvam
+hear|Hear the price|ధర వినండి|दाम सुनें
+guide|Listen to guidance|సూచన వినండి|सलाह सुनें
+stop|Stop audio|ఆపండి|रोकें
+error|Audio unavailable. Check the details on screen.|శబ్దం రావడం లేదు. వివరాలు చదవండి.|आवाज़ नहीं आ रही। स्क्रीन पर विवरण देखें।
+tractor|Tractor|ట్రాక్టర్|ट्रैक्टर
+harvester|Harvester|కోత యంత్రం|हार्वेस्टर
+workers|Farm workers|వ్యవసాయ కూలీలు|खेत के मज़दूर
+tailor|School uniforms|స్కూల్ యూనిఫారం|स्कूल यूनिफ़ॉर्म
+acres|How many acres?|ఎన్ని ఎకరాలు?|कितने एकड़?
+people|How many workers?|ఎంతమంది కూలీలు?|कितने मज़दूर?
+pieces|How many uniforms?|ఎన్ని యూనిఫారాలు?|कितनी यूनिफ़ॉर्म?
+acre|acre|ఎకరానికి|प्रति एकड़
+person|worker per day|ఒక్కరికి రోజుకు|प्रति मज़दूर रोज़
+piece|uniform stitched|ఒక్కటి కుట్టడానికి|प्रति यूनिफ़ॉर्म सिलाई
+t1|Ravi|రవి|रवि
+t2|Latha|లత|लता
+h1|Srinivas|శ్రీనివాస్|श्रीनिवास
+h2|Madhu|మధు|मधु
+w1|Lakshmi’s group|లక్ష్మి బృందం|लक्ष्मी की टोली
+w2|Anil’s group|అనిల్ బృందం|अनिल की टोली
+s1|Sita Tailors|సీత టైలర్స్|सीता टेलर्स
+s2|Rani Tailors|రాణి టైలర్స్|रानी टेलर्स
+back|Back|వెనక్కి|वापस
+less|Decrease quantity|తగ్గించండి|घटाएँ
+more|Increase quantity|పెంచండి|बढ़ाएँ
+day|Which day?|ఏ రోజు?|किस दिन?
+time|Morning time|ఉదయం ఎప్పుడు?|सुबह कितने बजे?
+tomorrow|Tomorrow|రేపు|कल
+next|Day after tomorrow|ఎల్లుండి|परसों
+estimate|Estimate|అంచనా ధర|अनुमानित दाम
+review|See my offer|ధర, వివరాలు చూడండి|दाम और विवरण देखें
+offer|Check your offer|వివరాలు చూసుకోండి|विवरण जाँचें
+total|Total|మొత్తం|कुल
+arrive|Time|సమయం|समय
+date|Date|తేదీ|तारीख़
+edit|Change details|వివరాలు మార్చండి|विवरण बदलें
+confirm|Confirm|అంగీకరించండి|मंज़ूर करें
+accepted|Booking confirmed|బుకింగ్ ఖరారైంది|बुकिंग पक्की हुई
+first|You accepted this offer.|మీరు ఈ ధరకు అంగీకరించారు.|आपने यह दाम मंज़ूर किया है।
+cancel|Cancel booking|బుకింగ్ రద్దు చేయండి|बुकिंग रद्द करें
+whatif|What if they cancel?|వారు రాకపోతే?|अगर वे न आएँ तो?
+cancelNote|Try a provider cancellation|వారు రద్దు చేస్తే ఏమవుతుందో చూడండి|देखें अगर वे बुकिंग रद्द करें
+need|A new offer|కొత్త ఆఫర్|नया प्रस्ताव
+old|Cancelled by provider|వారు రద్దు చేశారు|सेवा देने वाले ने रद्द किया
+later|30 min later|30 నిమిషాలు ఆలస్యం|30 मिनट बाद
+extra|more|ఎక్కువ|ज़्यादा
+acceptNew|Accept new price|కొత్త ధరకు అంగీకరించండి|नया दाम मंज़ूर करें
+decline|No thanks|వద్దు|नहीं चाहिए
+replaced|New booking confirmed|కొత్త బుకింగ్ ఖరారైంది|नई बुकिंग पक्की हुई
+replacedSub|You approved the new price and time.|కొత్త ధర, సమయానికి మీరు అంగీకరించారు.|आपने नया दाम और समय मंज़ूर किया।
+end|No active booking|బుకింగ్ లేదు|कोई बुकिंग नहीं है
+cancelled|Booking cancelled|బుకింగ్ రద్దయింది|बुकिंग रद्द हुई
+declined|You declined the replacement.|మీరు కొత్త ఆఫర్ వద్దన్నారు.|आपने नया प्रस्ताव मना किया।
+unmatched|No other group can take this request.|ఇంతమందితో మరో బృందం అందుబాటులో లేదు.|इतने लोगों की दूसरी टोली उपलब्ध नहीं है।
+other|Choose another service|మరో సేవను ఎంచుకోండి|दूसरी सेवा चुनें
+reset|Start over|మళ్లీ మొదలుపెట్టండి|फिर से शुरू करें
+audio|Voice by Sarvam|సర్వం స్వరం|सर्वम की आवाज़
+am|AM|ఉదయం|सुबह
+cancelQ|Cancel this booking?|బుకింగ్ రద్దు చేయాలా?|बुकिंग रद्द करें?
+keep|Keep booking|రద్దు చేయవద్దు|बुकिंग रखें
+step1|Details|వివరాలు|विवरण
+step2|Review|తనిఖీ|जाँच
+step3|Decision|నిర్ణయం|फ़ैसला
+limit|Maximum|గరిష్ఠం|अधिकतम
+`.trim().split('\n').forEach(line=>{const [key,en,te,hi]=line.split('|');words[key]={en,te,hi}});
+const services={
+ tractor:{ask:'acres',unit:'acre',n:3,limit:5,codes:['t1','t2'],rates:[1200,1250]},
+ harvester:{ask:'acres',unit:'acre',n:2,limit:6,codes:['h1','h2'],rates:[2000,2100]},
+ workers:{ask:'people',unit:'person',n:4,limit:10,codes:['w1','w2'],rates:[500,530],backup:8},
+ tailor:{ask:'pieces',unit:'piece',n:2,limit:30,codes:['s1','s2'],rates:[150,160],backup:20}
+};
+const app=document.getElementById('app');
+const languages=['te','hi','en'];
+let lang='en', page='welcome', previous='', job='tractor', qty=3, offset=1, hour=7, baseDay=0, second=false;
+const t=k=>words[k][lang];
+const price=n=>'₹'+n.toLocaleString('en-IN');
+const dateStr=()=>new Date(baseDay+offset*86400000).toLocaleDateString(lang+'-IN',{timeZone:'UTC',month:'short',day:'numeric'});
+const clock=i=>lang==='en'?hour+(i?':30':':00')+' AM':t('am')+' '+hour+(i?':30':':00');
+const info=()=>services[job];
+const total=i=>price(qty*info().rates[i]);
+const rate=i=>price(info().rates[i])+(lang==='en'?' / ':' · ')+t(info().unit);
+function button(action,label,c='',extra=''){return '<button type="button" class="'+c+'" data-act="'+action+'" '+extra+'>'+label+'</button>'}
+function title(label){return '<h1>'+label+'</h1>'}
+function stepBar(i){return '<div class="top">'+button('back',icon('back',17)+t('back'),'plain small')+'<span class="pill">'+i+' / 3 · '+t('step'+i)+'</span></div>'}
+function startOver(){return button('reset',t('reset'),'plain')}
+function choices(){return '<div class="column">'+languages.map((k,i)=>button('lang-'+k,'<span aria-hidden="true" class="letter">'+['అ','अ','A'][i]+'</span><span>'+words.lang[k]+'<span class="sub">'+['మీ భాషను ఎంచుకోండి','अपनी भाषा चुनें','Choose your language'][i]+'</span></span>','locale','lang="'+k+'"')).join('')+'</div>'}
+let playing=null;
+function voiceKey(){
+ if(page==='home')return 'home';
+ const fixed=job==='tractor'&&qty===3&&hour===7&&total(0)==='₹3,600'&&total(1)==='₹3,750';
+ return fixed?(page==='replace'?'replacement':'tractor'):'review'
+}
+function soundLabel(){const key=voiceKey();return icon('voice',23)+t(key==='home'?'listen':key==='review'?'guide':'hear')}
+function voiceButton(){return button('sound',soundLabel(),'sound','data-clip="'+lang+'-'+voiceKey()+'"')+'<div id="status" role="status"></div>'}
+function stopSound(){
+ if(window.PhoneVoice)PhoneVoice.stop();
+ if(playing){playing.pause();playing=null}
+ const b=app.querySelector('[data-act=sound]');if(b){b.classList.remove('active');b.innerHTML=soundLabel()}
+}
+function playSound(){
+ if(playing){stopSound();return}
+ const b=app.querySelector('[data-act=sound]'),status=document.getElementById('status');
+ status.textContent='';
+ const a=new Audio('data:audio/mpeg;base64,'+clips[b.dataset.clip]);playing=a;
+ b.classList.add('active');b.innerHTML=icon('stop')+t('stop');
+ const fail=()=>{if(a===playing){stopSound();status.textContent=t('error')}};
+ a.onended=()=>{if(a===playing)stopSound()};a.onerror=fail;
+ a.play().catch(fail)
+}
+function welcome(){return '<div class="welcome">'+village()+'</div><h1 class="center"><span lang="te">నమస్కారం</span> · <span lang="hi">नमस्ते</span><br>Welcome</h1>'+choices()}
+function home(){
+ const grid=list=>'<div class="services">'+list.map(k=>button('service-'+k,'<span class="art">'+viewArt(k)+'</span><b>'+t(k)+'</b><span class="sub">'+price(services[k].rates[0])+(lang==='en'?' / ':' · ')+t(services[k].unit)+'</span>','service '+k)).join('')+'</div>';
+ return '<div class="line" style="margin-bottom:8px">'+button('place',icon('pin',18)+t(db.area)+' ▾','plain small')+'<span class="mark">'+t('sample')+'</span></div><div class="banner">'+title(t('home'))+button('ask',(window.PhoneVoice?icon('voice'):'✎ ')+t(voiceTitle()),'sound')+'<div class="choices">'+voiceButton()+'</div></div>'+
+ grid(['tractor','harvester','workers','tailor'])+'<h2>'+tr('Home & repairs','ఇంటి పనులు, మరమ్మతులు','घर और मरम्मत')+'</h2>'+grid(more)+
+ '<div class="actions">'+button('nav2',t('guideMenu'))+button('nav1',t('work'))+startOver()+'</div>'
+}
+function dayBtn(i){return button('day-'+i,t(i===1?'tomorrow':'next')+'<span class="sub">'+new Date(baseDay+i*86400000).toLocaleDateString(lang+'-IN',{timeZone:'UTC',month:'short',day:'numeric'})+'</span>','','aria-pressed="'+(offset===i)+'"')}
+function details(){return stepBar(1)+title(t(job))+(parsed?'<div class="note">'+t('verify')+'</div>':'')+(more.includes(job)?'<small>'+t('parts')+'</small>':'')+
+ '<section class="tile"><div class="line"><b>'+t(info().ask)+'</b><span class="sub">'+t('limit')+' '+info().limit+'</span></div><div class="qty" style="margin-top:11px">'+button('minus','−','','aria-label="'+t('less')+'"'+(qty===1?' disabled':''))+'<output>'+qty+'</output>'+button('plus','+','','aria-label="'+t('more')+'"'+(qty===info().limit?' disabled':''))+'</div><div class="center sub">'+rate(0)+'</div></section>'+
+ '<h2>'+t('day')+'</h2><div class="choices">'+dayBtn(1)+dayBtn(2)+'</div><h2>'+t('time')+'</h2><div class="choices">'+[7,9,11].map(h=>button('time-'+h,h+':00','','aria-pressed="'+(h===hour)+'"')).join('')+'</div>'+
+ '<div class="line money"><div>'+t('estimate')+'<span class="sub">'+price(info().rates[0])+' × '+qty+'</span></div><strong class="total" role="status">'+total(0)+'</strong></div><div class="actions">'+button('review',t('review'),'primary')+'</div>'}
+function offer(i){const who=t(info().codes[i]);return '<section class="tile"><div class="who"><span class="avatar" aria-hidden="true">'+who[0]+'</span><div><b>'+who+'</b><span class="sub">'+t(job)+' · '+place()+'</span></div></div>'+
+ '<div class="row"><span>'+t('date')+'</span><b>'+dateStr()+'</b></div><div class="row"><span>'+t('arrive')+'</span><b>'+clock(i)+'</b></div><div class="row"><span>'+rate(i)+'</span><b>× '+qty+'</b></div>'+
+ '<div class="line money"><b>'+t('total')+'</b><strong class="total">'+total(i)+'</strong></div></section>'}
+function old(){return '<div class="muted"><span class="sub">'+t('old')+'</span><b>'+t(info().codes[0])+' · '+clock(0)+' · '+total(0)+'</b></div>'}
+function review(replace){
+ const i=replace?1:0;
+ return (replace?'':stepBar(2))+title(t(replace?'need':'offer'))+
+ (replace?old()+'<div class="note">'+price(qty*(info().rates[1]-info().rates[0]))+' '+t('extra')+' · '+t('later')+'</div>':'')+
+ offer(i)+voiceButton()+nativeBtn()+'<div class="actions">'+button(replace?'accept-new':'accept',t(replace?'acceptNew':'confirm')+' · '+total(i),'primary')+button(replace?'decline':'edit',t(replace?'decline':'edit'))+'</div>'
+}
+function confirmed(){return '<div class="good"><span class="pill">3 / 3 · '+t('step3')+'</span>'+icon('check',53)+title(t(second?'replaced':'accepted'))+'<div class="text">'+t(second?'replacedSub':'first')+'</div></div>'+offer(second?1:0)+'<div class="actions">'+
+ button('begin',t('begin'),'primary')+button('issue',t('issue'))+(second?'':'<div class="center"><b>'+t('whatif')+'</b></div>'+button('withdraw',t('cancelNote'),'sound'))+button('cancel',t('cancel'))+startOver()+'</div>'}
+function finish(){return '<div class="good">'+title(t(page==='cancelled'?'cancelled':'end'))+(page==='unmatched'?old():'')+'<p class="text">'+t(page==='cancelled'?'end':page)+'</p></div><div class="actions">'+button('another',t('other'),'primary')+startOver()+'</div>'}
+function render(focus){
+ stopSound(); document.documentElement.lang=lang;
+ document.getElementById('memory').textContent=noStorage?t('offlineStore'):'';
+ const landing=page==='welcome'||page==='language';
+ document.getElementById('lang').innerHTML=landing?'<span class="lang">'+icon('globe',19)+' EN · తె · हि</span>':button('language',icon('globe',19)+t('lang'),'small');
+ document.getElementById('foot').innerHTML=icon('safe',18)+(page==='welcome'?'Demo · డెమో · डेमो':t('demo'));
+ const screens={welcome,language:()=>button('back',icon('back',16)+t('back'),'plain')+choices(),home,details,quote:()=>review(false),replace:()=>review(true),confirmed,cancelQ:()=>title(t('cancelQ'))+offer(second?1:0)+'<div class="actions">'+button('keep',t('keep'),'primary')+button('cancel-yes',t('cancel'))+'</div>'};
+ app.innerHTML=(screens[page]||extraScreens[page]||finish)();
+ document.getElementById('tabs').innerHTML=landing?'':dock();
+ if(focus){const el=app.querySelector('[data-act="'+focus+'"]');if(el&&!el.disabled){el.focus({preventScroll:true});return}}
+ app.focus({preventScroll:true});window.scrollTo(0,0)
+}
+function fieldBack(){
+ if(page==='welcome')return false;
+ if(page==='language')page=previous;
+ else if(page==='guidePage')page='help';
+ else if(page==='problem')page=db.orders.find(o=>o.id===current).state;
+ else if(page==='wipe')page='mine';
+ else if(page==='details')page='home';
+ else if(page==='quote')page='details';
+ else if(page==='cancelQ')page='confirmed';
+ else if(page==='replace')page='mine';
+ else if(page==='home')page='welcome';
+ else page='home';
+ render();return true
+}
+function act(action){
+ let focus; const parts=action.split('-'),value=parts[1];
+ if(extraAction(action))return;
+ if(action==='sound')return playSound();
+ if(action==='back')return fieldBack();
+ if(action==='language'){previous=page;page='language'}
+ else if(action==='reset'){current=null;typed='';parsed=false;page='welcome';lang='en';job='tractor';qty=3;offset=1;hour=7;previous='';second=false}
+ else if(parts[0]==='lang'&&languages.includes(value)){lang=value;page=page==='language'?previous:'home'}
+ else if(page==='home'&&parts[0]==='service'&&services[value]){
+  current=null;parsed=false;draftArea=db.area;job=value;qty=info().n;offset=1;hour=7;second=false;
+  baseDay=Math.floor((Date.now()+19800000)/86400000)*86400000;page='details'
+ }else if(page==='details'){
+  if(action==='review')page='quote';
+  else{
+   if(action==='plus')qty=Math.min(info().limit,qty+1);
+   if(action==='minus')qty=Math.max(1,qty-1);
+   if(parts[0]==='day'&&[1,2].includes(+value))offset=+value;
+   if(parts[0]==='time'&&[7,9,11].includes(+value))hour=+value;
+   focus=action
+  }
+ }else if(page==='quote'&&action==='edit')page='details';
+ else if(page==='quote'&&action==='accept'){second=false;page='confirmed'}
+ else if(page==='confirmed'&&action==='withdraw'&&!second)page=qty>(info().backup||info().limit)?'unmatched':'replace';
+ else if(page==='replace'&&action==='accept-new'){second=true;page='confirmed'}
+ else if(page==='replace'&&action==='decline')page='declined';
+ else if(page==='confirmed'&&action==='cancel')page='cancelQ';
+ else if(page==='cancelQ'&&action==='keep')page='confirmed';
+ else if(page==='cancelQ'&&action==='cancel-yes')page='cancelled';
+ else if(action==='another')page='home';
+ if(['accept','accept-new','withdraw','cancel-yes','decline'].includes(action))persistOrder(page);
+ render(focus)
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(b&&!b.disabled)act(b.dataset.act)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound()});
+const tr=(en,te,hi)=>({en,te,hi})[lang];
+`
+vHome|Services|సేవలు|सेवाएँ
+work|Find work|పని వెతకండి|काम खोजें
+mine|My requests|నా అభ్యర్థనలు|मेरे अनुरोध
+help|Guidance|సహాయం|मार्गदर्शन
+carpenter|Carpenter|వడ్రంగి|बढ़ई
+electrician|Electrician|ఎలక్ట్రీషియన్|इलेक्ट्रीशियन
+plumber|Plumber|ప్లంబర్|प्लंबर
+helper|Home help|ఇంటి పని|घरेलू सहायता
+mechanic|Pump repair|మోటారు మరమ్మతు|पंप मरम्मत
+hours|How many hours?|ఎన్ని గంటలు?|कितने घंटे?
+oneHour|hour of labour|గంట పని|प्रति घंटा काम
+parts|Labour only. Parts cost extra.|పనికి మాత్రమే. సామగ్రి ఖర్చు వేరు.|सिर्फ़ मेहनताना। सामान अलग से।
+p1|Mani|మణి|मणि
+p2|Kiran|కిరణ్|किरण
+p3|Meena|మీనా|मीना
+p4|Ramesh|రమేష్|रमेश
+p5|Balu|బాలు|बालू
+p6|Farah|ఫరా|फ़राह
+p7|Anita|అనిత|अनीता
+p8|Saroja|సరోజ|सरोजा
+p9|Arun|అరుణ్|अरुण
+p10|Chandu|చందు|चंदू
+voice|Speak or type|మాట్లాడండి లేదా రాయండి|बोलें या लिखें
+mic|Speak now|మాట్లాడండి|अब बोलें
+read|Read aloud|చదివి వినిపించండి|पढ़कर सुनाएँ
+type|Describe your request|మీకు ఏం కావాలో రాయండి|अपनी ज़रूरत लिखें
+check|Check details|వివరాలు సరిచూడండి|विवरण जाँचें
+repeat|Service unclear. Use one of the service buttons.|సేవ అర్థం కాలేదు. సేవను ఎంచుకోండి.|सेवा समझ नहीं आई। सूची से चुनें।
+tryword|Try “tractor for 3 acres tomorrow at 7”|రేపు ఉదయం 7 గంటలకు 3 ఎకరాలకు ట్రాక్టర్|कल सुबह 7 बजे 3 एकड़ के लिए ट्रैक्टर
+device|Android speech may use your phone’s online service. Avoid personal details.|ఫోన్ వాయిస్ సేవకు ఇంటర్నెట్ అవసరం కావచ్చు. వ్యక్తిగత వివరాలు చెప్పవద్దు.|फ़ोन की आवाज़ सेवा इंटरनेट इस्तेमाल कर सकती है। निजी जानकारी न दें।
+manual|Speech unavailable. Type or use the service buttons.|వాయిస్ అందుబాటులో లేదు. టైప్ చేయండి లేదా సేవ ఎంచుకోండి.|आवाज़ उपलब्ध नहीं। लिखें या सेवा चुनें।
+verify|Check every field. Unclear details use sample values.|అన్ని వివరాలు చూడండి. స్పష్టత లేని చోట నమూనా విలువలు ఉంటాయి.|हर विवरण जाँचें। अधूरी जानकारी की जगह नमूना है।
+awaiting|New offer · Decide now|కొత్త ఆఫర్ · మీరు నిర్ణయించండి|नया प्रस्ताव · फैसला करें
+offlineStore|Storage unavailable. Changes may be lost when you close the app.|సేవ్ కాలేదు. యాప్ మూసేస్తే మార్పులు పోవచ్చు.|बदलाव सेव नहीं हुए। ऐप बंद करने पर वे मिट सकते हैं।
+badqty|Check the quantity and unit or choose the service manually.|పరిమాణం, యూనిట్ చూసుకోండి లేదా సేవను ఎంచుకోండి.|मात्रा और इकाई जाँचें या सेवा खुद चुनें।
+typed|Type a request|మీ అవసరం రాయండి|अपनी ज़रूरत लिखें
+local|Saved on this device only|ఈ ఫోన్‌లో మాత్రమే|सिर्फ़ इस फ़ोन पर
+clear|Clear local activity|ఈ ఫోన్‌లో వివరాలు తొలగించండి|इस फ़ोन की गतिविधि मिटाएँ
+erase|Erase all practice bookings, jobs and checklists?|నమూనా బుకింగ్‌లు, పనులు, జాబితాలు తొలగించాలా?|सभी अभ्यास बुकिंग, काम और सूचियाँ मिटाएँ?
+begin|Start work · demo|పని మొదలు · డెమో|काम शुरू करें · डेमो
+running|Work in progress|పని జరుగుతోంది|काम जारी है
+reported|Waiting for your approval|మీ ఆమోదం కావాలి|आपकी मंज़ूरी बाकी
+report|Provider reports completion|పని పూర్తయిందని తెలిపారు|सेवा देने वाले ने काम पूरा बताया
+done|Completed|పూర్తయింది|पूरा हुआ
+finish|Confirm completion|పని పూర్తయింది|काम पूरा हुआ
+issue|Report a problem|సమస్య తెలపండి|समस्या बताएँ
+dispute|Issue saved on this device|సమస్య ఫోన్‌లో నమోదైంది|समस्या फ़ोन में दर्ज हुई
+late|Did not arrive|రాలేదు|नहीं आए
+bad|Work incomplete|పని పూర్తి కాలేదు|काम अधूरा
+charge|Price changed|ధర మారింది|दाम बदल गया
+empty|No requests yet|ఇంకా అభ్యర్థనలు లేవు|अभी कोई अनुरोध नहीं
+stars|Rate the work|పనికి రేటింగ్ ఇవ్వండి|काम का मूल्यांकन करें
+guide|Listen to guidance|సూచన వినండి|सलाह सुनें
+guideMenu|Village help desk|గ్రామ సహాయ కేంద్రం|गाँव सहायता केंद्र
+question|Prepare for a visit|వెళ్ళే ముందు సిద్ధం అవ్వండి|मिलने की तैयारी करें
+saved|Save a follow-up|గుర్తు కోసం సేవ్ చేయండి|बाद के लिए सहेजें
+noSend|Local practice. No one has been contacted.|ఇది నమూనా. ఎవరికీ పంపలేదు.|यह अभ्यास है। किसी को नहीं भेजा गया।
+chooseSkill|Select your skill|మీ పని ఎంచుకోండి|अपना हुनर चुनें
+available|Available for work|పనికి అందుబాటులో ఉన్నాను|काम के लिए उपलब्ध
+openWork|Sample jobs|నమూనా పనులు|उदाहरण के काम
+myWork|My work|నా పనులు|मेरे काम
+take|Accept sample job|నమూనా పని తీసుకోండి|नमूना काम स्वीकारें
+skip|Skip|వదిలేయండి|छोड़ें
+again|Show skipped jobs|వదిలిన పనులు చూడండి|छोड़े गए काम दिखाएँ
+earn|Completed work value|పూర్తయిన పనుల విలువ|पूरे काम का मूल्य
+leave|Release this job|ఈ పని వదిలేయండి|काम छोड़ें
+reserved|Time already reserved|ఈ సమయం ఇప్పటికే బుక్ అయింది|यह समय पहले से बुक है
+nearby|Choose area|ప్రాంతం ఎంచుకోండి|इलाका चुनें
+gopal|Gopalpet|గోపాల్‌పేట|गोपालपेट
+pabba|Pebbair|పెబ్బేరు|पेब्बेर
+farm|Farm advice|వ్యవసాయ సలహా|खेती की सलाह
+student|Student guidance|విద్యార్థులకు సహాయం|छात्र मार्गदर्शन
+exam|Government jobs|ప్రభుత్వ ఉద్యోగాలు|सरकारी नौकरी
+pension|Pension help|పింఛను సహాయం|पेंशन सहायता
+bank|Banking help|బ్యాంకు సహాయం|बैंक सहायता
+forms|Certificates & forms|ధ్రువపత్రాలు, దరఖాస్తులు|प्रमाण पत्र और आवेदन
+`.trim().split('\n').forEach(row=>{const [k,en,te,hi]=row.split('|');words[k]={en,te,hi}});
+const more=['carpenter','electrician','plumber','helper','mechanic'];
+more.forEach((k,i)=>{const rate=[300,350,250,150,400][i];services[k]={ask:'hours',unit:'oneHour',n:1,limit:6,codes:['p'+(2*i+1),'p'+(2*i+2)],rates:[rate,rate+50]}});
+const desk={
+farm:['🌱','Note crop, age and symptoms|పంట, వయసు, సమస్య రాయండి|फ़सल, उम्र और समस्या लिखें','Take a clear photo of the affected plant|సమస్య ఉన్న మొక్క ఫోటో తీయండి|प्रभावित पौधे की तस्वीर लें','Ask the local agriculture officer for a field assessment|స్థానిక వ్యవసాయ అధికారిని సంప్రదించండి|स्थानीय कृषि अधिकारी से खेत की जाँच के लिए पूछें'],
+student:['📚','Choose a subject and one difficult topic|సబ్జెక్టు, కష్టమైన అంశం ఎంచుకోండి|विषय और एक कठिन पाठ चुनें','Try three practice questions|మూడు ప్రశ్నలు ప్రయత్నించండి|तीन सवाल हल करें','Review doubts with a teacher and guardian|టీచర్, తల్లిదండ్రులతో సందేహాలు చర్చించండి|अध्यापक और अभिभावक से सवाल पूछें'],
+exam:['📝','Choose an exam and find the official notice|పరీక్షను ఎంచుకుని అధికారిక ప్రకటన చూడండి|परीक्षा चुनकर आधिकारिक सूचना देखें','Check eligibility, dates and syllabus|అర్హత, తేదీలు, సిలబస్ చూడండి|योग्यता, तारीख और पाठ्यक्रम जाँचें','Attempt one past paper and list weak topics|పాత ప్రశ్నపత్రం రాసి కష్టమైన అంశాలు గుర్తించండి|पुराना पेपर हल कर कठिन विषय लिखें'],
+pension:['📋','Identify the pension you need|ఏ పింఛను కావాలో ఎంచుకోండి|पेंशन का प्रकार तय करें','Ask the panchayat for the current eligibility and document list|అర్హత, పత్రాల జాబితా పంచాయతీలో అడగండి|पंचायत से पात्रता और दस्तावेज़ों की ताज़ा सूची लें','Keep the receipt when you apply officially|దరఖాస్తు తర్వాత రసీదు ఉంచుకోండి|आधिकारिक आवेदन की रसीद रखें'],
+bank:['🏦','Write down the service you need|ఏ సేవ కావాలో రాసుకోండి|ज़रूरी सेवा लिखें','Ask your branch for its current process and fees|విధానం, రుసుము బ్యాంకులో అడగండి|शाखा से प्रक्रिया और शुल्क पूछें','Keep PINs and OTPs private|పిన్, ఓటీపీ ఎవరితోనూ పంచుకోవద్దు|पिन और ओटीपी किसी को न दें'],
+forms:['📄','Choose the certificate and issuing office|పత్రం, సంబంధిత కార్యాలయం ఎంచుకోండి|प्रमाण पत्र और कार्यालय चुनें','Ask the official service centre about documents and fees|పత్రాలు, రుసుము అధికారిక కేంద్రంలో అడగండి|अधिकृत केंद्र से कागज़ और शुल्क पूछें','Keep the application reference for follow-up|దరఖాస్తు నంబర్ దాచుకోండి|आवेदन संख्या सँभालकर रखें']
+};
+function readState(){try{return JSON.parse(localStorage.getItem('gs-v2'))||{}}catch(e){return {}}}
+let db=Object.assign({orders:[],jobs:[],lists:{},saved:[],area:'where',skill:'workers',available:true,skipped:[]},readState());
+let current=null, topic='farm',typed='',parsed=false,reason='',filter='',draftArea=db.area;
+const voiceTitle=()=>window.PhoneVoice?'voice':'typed';
+const place=()=>t(draftArea), daysNow=()=>Math.floor((Date.now()+19800000)/86400000)*86400000;
+let noStorage=false;
+function save(){try{localStorage.setItem('gs-v2',JSON.stringify(db));noStorage=false}catch(e){noStorage=true}}
+const xlines=k=>desk[k].slice(1).map(v=>v.split('|')[languages.indexOf(lang)===0?1:lang==='hi'?2:0]);
+const textbox=s=>s.replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
+const menuTitle=k=>button('back',icon('back',16)+t('back'),'plain small')+title(t(k));
+function dock(){
+ return '<nav>'+['vHome','work','help','mine'].map((k,i)=>button('nav'+i,'<span aria-hidden="true">'+['⌂','▤','?','☷'][i]+'</span>'+t(k),(['home','work','help','mine'][i]===page?'selected':''))).join('')+'</nav>'
+}
+function speakPage(){
+ if(!window.PhoneVoice)return;
+ stopSound();
+ const i=page==='replace'?1:(second?1:0);
+ const line=page==='guidePage'?t(topic)+'. '+xlines(topic).join('. '):[t(job),t(info().codes[i]),dateStr(),clock(i),qty+' × '+info().rates[i],t('total')+' '+total(i)].join('. ');
+ PhoneVoice.speak(lang,line)
+}
+window.voiceFailed=()=>{let b=document.getElementById('extraStatus');if(b)b.textContent=t('manual')};
+window.heard=value=>{if(page!=='voice')return;typed=String(value||'').slice(0,180);document.getElementById('query').value=typed;if(!typed)voiceFailed()};
+function nativeBtn(){return (window.PhoneVoice?button('read',icon('voice',18)+t('read')+' · Android','plain small'):'')+'<div id="extraStatus" role="status"></div>'}
+function askScreen(){return menuTitle(voiceTitle())+'<p>'+t('tryword')+'</p><div class="actions">'+(window.PhoneVoice?button('mic',t('mic'),'primary'):'')+'<textarea id="query" rows="3" maxlength="180" aria-label="'+t('type')+'" placeholder="'+t('type')+'">'+textbox(typed)+'</textarea>'+button('parse',t('check'),'primary')+'<div id="extraStatus" role="status"></div>'+(window.PhoneVoice?'<small>'+t('device')+'</small>':'')+'</div>'}
+function recognize(){
+ let s=typed.toLowerCase().replace(/[౦-౯०-९]/g,d=>String(d.charCodeAt(0)-(d.charCodeAt(0)>3000?3174:2406)));
+ ['one|ఒక|एक','two|రెండు|दो','three|మూడు|तीन','four|నాలుగు|चार','five|ఐదు|पाँच','six|ఆరు|छह','seven|ఏడు|सात','eight|ఎనిమిది|आठ','nine|తొమ్మిది|नौ','ten|పది|दस','eleven|పదకొండు|ग्यारह'].forEach((r,i)=>s=s.replace(new RegExp('(^|\\s)('+r+')(?=\\s|$)','g'),' '+(i+1)));
+ const keys=[/tractor|ట్రాక్ట|ट्रैक्टर|ट्रेक्टर/,/harvest|కోత|हार्वेस्टर/,/worker|labou?r|కూలీ|मजदूर|मज़दूर/,/tailor|uniform|యూనిఫా|దర్జీ|यूनिफ|दर्जी/,/carpent|వడ్రంగి|बढ़ई/,/electri|ఎలక్ట్రి|बिजली|इलेक्ट्री/,/plumb|ప్లంబ|प्लंबर/,/home help|maid|ఇంటి పని|घरेलू/,/pump|motor|మోటారు|पंप/];
+ const matches=Object.keys(services).filter((k,i)=>keys[i].test(s));
+ const guideKeys=[/crop|farm advice|పంట|फसल/,/student|school help|విద్యా|पढ़ाई/,/exam|government job|ఉద్యోగ|नौकरी/,/pension|పింఛ|पेंशन/,/bank|బ్యాంక|बैंक/,/certificate|ధ్రువ|प्रमाण/];
+ const d=guideKeys.findIndex(r=>r.test(s));
+ if(matches.length!==1||d>=0){if(!matches.length&&d>=0){topic=Object.keys(desk)[d];page='guidePage';render();return}document.getElementById('extraStatus').textContent=t('repeat');return}
+ const q=s.match(/(\d+)\s*(?:acres?|workers?|labou?r|uniforms?|hours?|ఎకర|మంది|గంటల పని|యూనిఫా|एकड़|मज़दूर|मजदूर|यूनिफ|घंटे)/);
+ const h=s.match(/(?:at |ఉదయం |सुबह )(7|9|11)(?!\d)|\b(7|9|11)\s*(?:am|గంటల|बजे)/);
+ job=matches[0];
+ if((q&&(+q[1]===0||+q[1]>info().limit))||/\d[.,/]\d|[-−]\s*\d/.test(s)){
+   document.getElementById('extraStatus').textContent=t('badqty');return
+ }
+ qty=q?+q[1]:info().n;hour=h?+(h[1]||h[2]):7;offset=/day after|ఎల్లుండి|परसों/.test(s)?2:1;
+ draftArea=db.area;baseDay=daysNow();parsed=true;second=false;current=null;page='details';render()
+}
+function placeScreen(){return menuTitle('nearby')+'<div class="column">'+['where','gopal','pabba'].map(k=>button('area-'+k,icon('pin')+t(k),k===db.area?'sound':'')).join('')+'</div>'}
+function guideScreen(){const a=db.lists[topic]||[];return menuTitle(topic)+nativeBtn()+'<div class="line"><b>'+t('question')+'</b><span class="pill">'+a.length+' / 3</span></div><div class="column">'+xlines(topic).map((txt,i)=>button('tick-'+i,'<b>'+(a.includes(i)?'✓':'○')+'</b> '+txt,'entry '+(a.includes(i)?'sound':''),'aria-pressed="'+a.includes(i)+'"')).join('')+button('saveGuide',(db.saved.includes(topic)?'✓ ':'')+t('saved'),'primary')+'<small>'+t('noSend')+'</small></div>'}
+function helpDesk(){return title(t('guideMenu'))+'<div class="column">'+Object.keys(desk).map(k=>button('topic-'+k,'<span>'+desk[k][0]+'</span><div>'+t(k)+'<small class="sub">'+(db.lists[k]||[]).length+' / 3</small></div>','entry')).join('')+'</div>'}
+function persistOrder(state){
+ let r=db.orders.find(x=>x.id===current);
+ if(!r){r={id:Date.now(),job,qty,hour,offset,baseDay,area:draftArea,second,stages:[]};current=r.id;db.orders.unshift(r)}
+ r.state=state;r.second=second;r.stages.push(state);if(state==='dispute')r.reason=reason;save()
+}
+function restoreOrder(r){current=r.id;job=r.job;qty=r.qty;hour=r.hour;offset=r.offset;baseDay=r.baseDay;draftArea=r.area;second=r.second;page=r.state;reason=r.reason||'';parsed=false}
+function historyCard(r){
+ const pending=r.state==='replace', slot=pending||r.second?1:0;
+ const offerAt=i=>t(services[r.job].codes[i])+' · '+r.hour+(i?':30':':00')+' · '+price(services[r.job].rates[i]*r.qty);
+ const date=new Date(r.baseDay+r.offset*86400000).toLocaleDateString(lang+'-IN',{timeZone:'UTC'});
+ const label=pending?'awaiting':r.state==='confirmed'?(r.second?'replaced':'accepted'):r.state;
+ const past=pending?'<span class="sub prior">'+t('old')+' · '+offerAt(0)+'</span>':'';
+ return button('open-'+r.id,'<div><span class="'+(pending?'mark':'pill')+'">'+t(label)+'</span>'+
+   '<span class="sub">'+t(r.job)+' · '+t(r.area)+' · '+date+'</span>'+
+   '<b>'+offerAt(slot)+'</b>'+past+'</div>','entry');
+}
+function myRequests(){return title(t('mine'))+'<small>'+(noStorage?'':t('local'))+'</small><div class="column">'+(!db.orders.length&&!db.saved.length?'<p class="tile">'+t('empty')+'</p>':'')+db.orders.map(historyCard).join('')+db.saved.map(k=>button('topic-'+k,desk[k][0]+' '+t(k),'entry')).join('')+button('nav0',t('other'),'primary')+button('clear',t('clear'),'plain')+'</div>'}
+function nextStage(){let r=db.orders.find(r=>r.id===current);
+ return title(t(page))+offer(+second)+'<div class="actions">'+(page==='running'?button('report',t('report'),'primary'):page==='reported'?button('finish',t('finish'),'primary'):page==='done'?'<b>'+t('stars')+'</b><div class="choices">'+[1,2,3,4,5].map(i=>button('rate-'+i,i+'★','','aria-pressed="'+(r.rating===i)+'"')).join('')+'</div>':page==='dispute'?'<div class="note">'+t(reason)+'</div>':'')+(['running','reported'].includes(page)?button('issue',t('issue')):'')+button('nav3',t('mine'))+'<small>'+t('noSend')+'</small></div>'}
+function worker(){
+ const s=services[db.skill],day=daysNow()+86400000;
+ const tasks=[7,11].map((h,i)=>({id:db.skill+'_'+day+'_'+h,skill:db.skill,h,day,area:i?'gopal':db.area,amount:s.rates[0]*s.n,n:s.n}));
+ const value=db.jobs.filter(j=>j.done).reduce((n,j)=>n+j.amount,0);
+ const show=j=>'<b>'+t(j.skill)+' · '+price(j.amount)+'</b><span class="sub">'+t(j.area)+' · '+new Date(j.day).toLocaleDateString(lang+'-IN',{timeZone:'UTC'})+' · '+j.h+':00</span><span class="sub">'+j.n+' × '+price(j.amount/j.n)+' · '+t(services[j.skill].unit)+'</span>';
+ return title(t('work'))+'<small>'+t('noSend')+'</small><h2>'+t('chooseSkill')+'</h2><div class="skillGrid">'+Object.keys(services).map(k=>button('skill-'+k,t(k),'small','aria-pressed="'+(k===db.skill)+'"')).join('')+'</div><div class="column">'+button('avail',(db.available?'✓ ':'○ ')+t('available'),db.available?'sound':'','aria-pressed="'+db.available+'"')+'</div>'+
+ (db.available?'<h2>'+t('openWork')+'</h2>'+tasks.map((j,i)=>db.skipped.includes(j.id)||db.jobs.some(r=>j.id===r.id)?'':'<div class="tile">'+show(j)+'<div class="actions">'+(db.jobs.some(r=>r.day===j.day&&!r.done)?'<small>'+t('reserved')+'</small>':button('take-'+i,t('take'),'primary'))+button('skip-'+i,t('skip'),'plain')+'</div></div>').join('')+(db.skipped.length?button('again',t('again'),'plain'):''):'')+
+ '<h2>'+t('myWork')+'</h2><div class="line"><small>'+t('earn')+'</small><strong>'+price(value)+'</strong></div>'+db.jobs.map((j,i)=>'<section class="tile">'+show(j)+'<div class="actions">'+(j.done?'<b>✓ '+t('done')+'</b>':button('jobdone-'+i,t('finish'),'primary')+button('release-'+i,t('leave')) )+'</div></section>').join('')
+}
+const extraScreens={mine:myRequests,help:helpDesk,work:worker,voice:askScreen,guidePage:guideScreen,area:placeScreen,running:nextStage,done:nextStage,reported:nextStage,dispute:nextStage,problem:()=>menuTitle('issue')+'<div class="column">'+['late','bad','charge'].map(k=>button('reason-'+k,t(k))).join('')+'</div>',wipe:()=>title(t('erase'))+'<div class="actions">'+button('nav3',t('back'),'primary')+button('wipe',t('clear'))+'</div>'};
+function extraAction(a){
+ let [k,v]=a.split('-'),r=db.orders.find(x=>x.id===current);
+ if(/^nav[0-3]$/.test(a)){page=['home','work','help','mine'][+a[3]];typed='';parsed=false;draftArea=db.area;current=null}
+ else if(a==='place')page='area';
+ else if(k==='area'){db.area=v;draftArea=v;page='home'}
+ else if(a==='ask'){typed='';page='voice'}
+ else if(a==='mic'){PhoneVoice.listen(lang);return true}
+ else if(a==='read'){speakPage();return true}
+ else if(a==='parse'){recognize();return true}
+ else if(k==='skill')db.skill=v;
+ else if(a==='avail')db.available=!db.available;
+ else if(k==='take'||k==='skip'){
+   let s=services[db.skill],day=daysNow()+86400000,h=+v?11:7,id=db.skill+'_'+day+'_'+h;
+   if(k==='skip')db.skipped.push(id);
+   else if(db.available&&!db.jobs.some(j=>j.id===id||(!j.done&&j.day===day)))db.jobs.unshift({id,amount:s.n*s.rates[0],n:s.n,skill:db.skill,day,h,area:+v?'gopal':db.area,done:false})
+ }
+ else if(a==='again')db.skipped=[];
+ else if(k==='jobdone')db.jobs[+v].done=true;
+ else if(k==='release')db.jobs.splice(+v,1);
+ else if(k==='open')restoreOrder(db.orders.find(x=>x.id===+v));
+ else if(k==='topic'){topic=v;page='guidePage'}
+ else if(k==='tick'){const arr=db.lists[topic]||[];db.lists[topic]=arr.includes(+v)?arr.filter(i=>i!==+v):arr.concat(+v)}
+ else if(a==='saveGuide'){if(!db.saved.includes(topic))db.saved.unshift(topic);page='mine'}
+ else if(a==='clear')page='wipe';
+ else if(a==='wipe'){db={orders:[],jobs:[],saved:[],lists:{},area:'where',skill:'workers',available:true,skipped:[]};draftArea='where';current=null;typed='';parsed=false;reason='';topic='farm';second=false;job='tractor';qty=3;hour=7;offset=1;lang='en';page='welcome'}
+ else if(a==='issue'){page='problem'}
+ else if(k==='reason'&&r){reason=v;page='dispute';persistOrder(page)}
+ else if(k==='rate'&&r)r.rating=+v;
+ else if(r&&((a==='begin'&&r.state==='confirmed')||(a==='report'&&r.state==='running')||(a==='finish'&&r.state==='reported'))){page={begin:'running',report:'reported',finish:'done'}[a];persistOrder(page)}
+ else return false;
+ save();render();return true
+}
+document.addEventListener('input',e=>{if(e.target.id==='query')typed=e.target.value});
+
+const clips=@@VOICE@@;
+render()
+</script>
+</body>
+</html>
