@@ -1,0 +1,254 @@
+'use strict';
+// Marketplace rules run on the server. Clients reuse them to preview availability.
+const GS=(()=>{
+const catalogue=[
+['tractor','farm',1200,'acre',5,'Tractor ploughing|ట్రాక్టర్ దుక్కి|ट्रैक्टर जुताई','One pass with operator. Confirm soil and access first.|డ్రైవర్‌తో ఒకసారి దుక్కి. పొలం దారి చూసుకోండి.|चालक के साथ एक बार जुताई। खेत का रास्ता जाँचें।'],
+['harvester','farm',2000,'acre',6,'Harvester|కోత యంత్రం|हार्वेस्टर','Machine and operator. Grain transport extra.|యంత్రం, డ్రైవర్. రవాణా వేరు.|मशीन और चालक। ढुलाई अलग।'],
+['workers','farm',500,'person',10,'Farm workers|వ్యవసాయ కూలీలు|खेत मज़दूर','Per worker for one day. Agree on breaks and the task.|ఒక్కరికి ఒక రోజు. పని, విరామం మాట్లాడుకోండి.|एक मज़दूर का एक दिन। काम और विराम तय करें।'],
+['sow','farm',650,'acre',5,'Seed sowing|విత్తనాలు విత్తడం|बुआई','Labour only. Supply your own seed.|కూలీ మాత్రమే. విత్తనాలు మీవి.|केवल श्रम। बीज आपके।'],
+['weed','farm',480,'person',8,'Weeding|కలుపు తీత|निराई','Hand weeding for a day.|రోజు చేతితో కలుపు తీత.|एक दिन हाथ से निराई।'],
+['drip','farm',350,'hour',4,'Drip irrigation repair|డ్రిప్ మరమ్మతు|ड्रिप मरम्मत'],
+['pump','farm',400,'hour',5,'Pump repair|మోటారు మరమ్మతు|पंप मरम्मत'],
+['goods','farm',700,'trip',2,'Produce transport|పంట రవాణా|फ़सल ढुलाई','Local goods trip. Confirm load and drop point first.|స్థానిక సరుకు రవాణా. బరువు, గమ్యం మాట్లాడుకోండి.|स्थानीय माल ढुलाई। वजन और जगह तय करें।'],
+['helper','home',150,'hour',6,'House help|ఇంటి పని|घरेलू मदद','Sweeping, dishes or mopping. Supplies at home.|ఊడవడం, పాత్రలు లేదా తుడవడం. సామగ్రి మీది.|झाड़ू, बर्तन या पोछा। सामान आपका।'],
+['bath','home',350,'room',4,'Bathroom cleaning|బాత్రూమ్ శుభ్రత|बाथरूम सफाई','Floor, sink and toilet for one bathroom.|ఒక బాత్రూమ్ నేల, సింక్, టాయిలెట్.|एक बाथरूम का फ़र्श, सिंक और टॉयलेट।'],
+['cook','home',200,'hour',4,'Cooking help|వంట సహాయం|खाना बनाना','Meal preparation using your ingredients.|మీ సరుకులతో వంట.|आपकी सामग्री से खाना।'],
+['laundry','home',160,'hour',4,'Laundry & ironing|బట్టలు, ఇస్త్రీ|धुलाई और इस्त्री'],
+['deep','home',550,'room',5,'Deep cleaning|గది శుభ్రత|गहरी सफाई'],
+['garden','home',220,'hour',4,'Garden care|తోట పని|बागवानी'],
+['plumber','repair',250,'hour',5,'Plumber|ప్లంబర్|प्लंबर'],
+['electrician','repair',350,'hour',4,'Electrician|ఎలక్ట్రీషియన్|बिजली मिस्त्री'],
+['carpenter','repair',300,'hour',5,'Carpenter|వడ్రంగి|बढ़ई'],
+['appliance','repair',300,'visit',1,'Appliance check|గృహ పరికరాల తనిఖీ|उपकरण जाँच'],
+['bike','repair',200,'visit',1,'Bike repair|బైక్ మరమ్మతు|बाइक मरम्मत'],
+['tailor','local',150,'piece',20,'School uniforms|స్కూల్ యూనిఫారం|स्कूल यूनिफ़ॉर्म','Stitching per uniform. Bring fabric and measurements.|కుట్టు కూలీ. గుడ్డ, కొలతలు తీసుకురండి.|सिलाई का दाम। कपड़ा और नाप लाएँ।'],
+['stitch','local',120,'piece',10,'Clothing alterations|బట్టల మార్పులు|कपड़े की फिटिंग'],
+['tutor','local',250,'hour',2,'Study support|చదువు సహాయం|पढ़ाई में मदद','Study session with a parent present.|తల్లిదండ్రుల సమక్షంలో చదువు.|अभिभावक की मौजूदगी में पढ़ाई।'],
+['digital','local',100,'visit',1,'Phone setup|ఫోన్ సెటప్|फ़ोन सेटअप','Basic settings only. Never share PINs or OTPs.|సెట్టింగ్‌లు మాత్రమే. పిన్, ఓటీపీ చెప్పవద్దు.|केवल सेटिंग। पिन या ओटीपी न दें।'],
+['cycle','repair',100,'visit',1,'Cycle repair|సైకిల్ మరమ్మతు|साइकिल मरम्मत'],
+['mason','build',900,'person',8,'Mason for house construction|ఇంటి మేస్త్రీ|राजमिस्त्री'],
+['labour','build',550,'person',10,'Construction workers|నిర్మాణ కూలీలు|निर्माण मज़दूर'],
+['tiles','build',350,'visit',1,'Floor and wall tile fitting|టైల్స్ అమరిక|टाइल लगवाना'],
+['tap','build',250,'piece',6,'Bathroom tap fitting|బాత్‌రూమ్ కుళాయి|बाथरूम नल'],
+['pipe','build',400,'visit',1,'New plumbing lines|కొత్త నీటి పైపులు|नई पाइप लाइन'],
+['wiring','build',450,'visit',1,'House wiring survey|ఇంటి వైరింగ్ పరిశీలన|घर की वायरिंग जाँच'],
+['wirefit','build',300,'hour',6,'Electrical wiring installation|విద్యుత్ వైరింగ్|बिजली की वायरिंग'],
+['paint','build',800,'person',6,'House painting|ఇంటి రంగులు|घर की पुताई'],
+['solar','solar',350,'visit',1,'Solar rooftop estimate|సోలార్ అంచనా|सोलर छत का अनुमान'],
+['solarfit','solar',650,'visit',1,'Solar installation service|సోలార్ అమరిక|सोलर लगवाना'],
+['solarpump','solar',500,'visit',1,'Solar pump service|సోలార్ పంపు సేవ|सोलर पंप सेवा'],
+['vermi','shop',320,'bag',30,'Vermicompost fertilizer|వర్మీ కంపోస్ట్ ఎరువు|केंचुआ खाद','25 kg bag. Collect at the shop or add tractor delivery.|25 కిలోల సంచి. దుకాణం లేదా ట్రాక్టర్ రవాణా.|25 किलो की बोरी। दुकान से लें या ट्रैक्टर जोड़ें।'],
+['compost','shop',240,'bag',30,'Organic compost fertilizer|సేంద్రియ ఎరువు|जैविक खाद','25 kg bag. Ask the shop about its source.|25 కిలోల సంచి. వివరాలు అడగండి.|25 किलो की बोरी। स्रोत की जाँच करें।'],
+['haul','farm',650,'trip',3,'Tractor trolley transport|ట్రాక్టర్ ట్రాలీ రవాణా|ट्रैक्टर ट्रॉली ढुलाई','Confirm load and pickup point.|లోడు, స్థలం నిర్ధారించండి.|वज़न और जगह की पुष्टि करें।']
+].map(([id,group,rate,unit,max,title,scope])=>({id,group,rate,unit,max,title,scope:scope||'Labour only. Approve materials separately.|కూలీ మాత్రమే. సామగ్రికి వేరుగా అంగీకరించండి.|केवल श्रम। सामान की कीमत अलग से तय करें।'}))
+const item=id=>catalogue.find(s=>s.id===id), by=(list,id)=>list.find(r=>r.id===id)
+const units={bag:'25 kg bag|25 కిలోల సంచి|25 किलो बोरी',acre:'acre|ఎకరం|एकड़',person:'worker-day|ఒక్కరికి ఒక రోజు|मज़दूर-दिन',hour:'hour|గంట|घंटा',visit:'visit|సందర్శన|विज़िट',piece:'piece|ఒక్కటి|नग',trip:'trip|ట్రిప్|फेरा',room:'room|గది|कमरा'}
+const times=[7,9,11,14,16],day=n=>new Date(Date.now()+19800000+n*86400000).toISOString().slice(0,10)
+const getDays=()=>Array.from({length:8},(_,i)=>day(i))
+const money=n=>'₹'+Number(n).toLocaleString('en-IN')
+const places=[
+ ['wana','Wanaparthy|వనపర్తి|वनपर्ती','Wanaparthy'],
+ ['gop','Gopalpet|గోపాల్‌పేట|गोपालपेट','Gopalpet'],
+ ['nag','Nagapoor|నాగాపూర్|नागापूर','Gopalpet'],
+ ['edu','Edutla|ఏదుట్ల|एदुटला','Gopalpet'],
+ ['peb','Pebbair|పెబ్బేరు|पेब्बेर','Pebbair'],
+ ['kot','Kothakota|కొత్తకోట|कोत्तकोटा','Kothakota'],
+ ['app','Apparala|అప్పరాల|अप्पराला','Kothakota'],
+ ['kad','Kadukuntla|కడుకుంట్ల|कडुकुंटला','Wanaparthy']
+]
+function initial(){
+ const pins={wana:'509103',gop:'509206',nag:'509235',edu:'509206',peb:'509104',kot:'509381',app:'509110',kad:'509381'}
+ return {rev:1,seq:100,places:places.map(([id,name,mandal])=>({id,name,mandal,pin:pins[id],open:true,blocked:[],links:[],phc:'',phone:''})),listings:[],jobs:[],events:[]}
+}
+function allowed(d,l){
+ let p=by(d.places,l.base); if(!p)return []
+ let near=[p.id,...p.links]
+ if(['tractor','harvester','goods','haul'].includes(l.service))near.push(...p.links.reduce((a,k)=>{const next=by(d.places,k);return a.concat(next&&next.open?next.links:[])},[]))
+ return [...new Set(near)]
+}
+const enabled=(d,id,s)=>{const v=by(d.places,id);return !!v&&v.open&&!v.blocked.includes(s)}
+const busy=['enquiry','quoted','requested','changed','confirmed','travelling','working','review']
+const blocking=j=>busy.includes(j.state==='hold'?j.held:j.state)
+const activeContact=['confirmed','travelling','working','review','due','sent','funded']
+const slotTime=(date,hour)=>Date.parse(date+'T'+String(hour).padStart(2,'0')+':00:00+05:30')
+const duration=(s,q)=>s.unit==='person'?8:s.unit==='hour'||s.unit==='acre'?q:s.unit==='room'?2*q:s.unit==='trip'?2*q:2
+function eligible(d,l,area,svc,date,h,qty,ignore,owner){
+ if(!l||l.stock!=null&&l.stock<qty&&!ignore||l.owner===owner||!l.active||l.status!=='approved'||!l.slots.includes(h)||l.service!==svc||
+  !enabled(d,area,svc)||!enabled(d,l.base,svc)||!l.areas.includes(area)||!allowed(d,l).includes(area))return false
+ const until=h+duration(item(svc),qty)
+ if(until>20||slotTime(date,h)<=Date.now()||(l.off||[]).includes(date))return false
+ return !(d.blocks||d.jobs).some(j=>j.id!==ignore&&j.worker===l.owner&&blocking(j)&&j.date===date&&j.hour<until&&j.end>h)
+}
+function options(d,a,s,date,h,q,ignore,owner){
+ return d.listings.filter(l=>eligible(d,l,a,s,date,h,q,ignore,owner)).sort((x,y)=>x.price-y.price||Number(y.base===a)-Number(x.base===a))
+}
+function need(v,code='invalid'){if(!v)throw Error(code)}
+const phoneRE=/^[6-9]\d{9}$/
+function str(x,min=1,max=70){need(typeof x==='string'&&x.trim().length>=min&&x.trim().length<=max&&!/[<>|\x00-\x1f]/.test(x));return x.trim()}
+function int(n,lo,hi){need(Number.isSafeInteger(n)&&n>=lo&&n<=hi);return n}
+const safeText=s=>!/(?:[0-9०-९౦-౯][\s.()+_-]*){8}|@|https?:|www[.]/i.test(s)
+function main(d,u,c){
+ need(u&&u.id&&c&&typeof c.op==='string')
+ const admin=u.admin===true,op=c.op,place=id=>by(d.places,id),ls=d.listings,now=Date.now(),uid=u.id
+ const event=(id,what)=>d.events.push({id,what,at:now,actor:uid})
+ function stamp(j,to){j.state=to;j.rev=(j.rev||0)+1;j.log.push({state:to,at:now});event(j.id,to)}
+ if(op==='stock'){
+  const l=by(ls,c.id);need(l&&l.owner===uid&&l.stock!=null,'forbidden')
+  l.stock=int(c.stock,0,5000);event(l.id,op);return l.id
+ }
+ if(op==='apply'){
+  need(safeText(c.name),'private')
+  need(item(c.service)&&place(c.base)&&!place(c.base).requested&&c.trained===true&&phoneRE.test(c.phone)&&typeof c.phone==='string')
+  need(!ls.some(l=>l.owner===uid&&l.service===c.service&&l.status!=='rejected'),'duplicate')
+  const l={id:'P'+(++d.seq),owner:uid,service:c.service,base:c.base,name:str(c.name,2,40),phone:c.phone,price:int(c.price,1,50000),exp:int(c.exp,0,80),status:'pending',active:false,opt:c.opt===true}
+  if(item(c.service).group==='shop')l.stock=0
+  setArea(l,c);ls.unshift(l);event(l.id,'applied');return l.id
+ }
+ function setArea(l,c){
+  need(Array.isArray(c.areas)&&c.areas.length>0&&c.areas.every(v=>allowed(d,l).includes(v)),'range')
+  need(Array.isArray(c.slots)&&c.slots.length>0&&c.slots.every(h=>times.includes(h)))
+  if(c.off!=null){need(Array.isArray(c.off)&&c.off.every(s=>getDays().includes(s)));l.off=[...new Set(c.off)]}
+  l.areas=[...new Set(c.areas)];l.slots=[...new Set(c.slots)]
+ }
+ if(['roster','verify','availability'].includes(op)){
+  const l=by(ls,c.id);need(l)
+  if(op==='verify'){
+   need(admin,'forbidden');need(['approved','suspended','rejected'].includes(c.status))
+   need(c.status!=='approved'||c.checked===true,'verify')
+   need(c.status!=='rejected'||l.status==='pending')
+   l.status=c.status;l.active=l.status==='approved';l.reviewedAt=now
+  }else{
+   need(l.owner===uid,'forbidden')
+   if(op==='roster'){setArea(l,c);l.opt=c.opt===true;if(c.price!=null)l.price=int(c.price,1,50000)}
+   else{need(l.status==='approved');l.active=c.active===true}
+  }
+  event(l.id,op==='verify'?c.status:op);return l.id
+ }
+ if(op==='requestArea'){
+  let name=str(c.name,2,65),mandal=str(c.mandal,2,65),pin=str(c.pin,6,6)
+  need(/^[1-9]\d{5}$/.test(pin))
+  let old=d.places.find(p=>p.pin===pin&&p.name.split('|')[0].toLowerCase()===name.toLowerCase())
+  if(old){if(old.requested&&old.creator!==uid){old.requesters=old.requesters||[];if(!old.requesters.includes(uid))old.requesters.push(uid)}return old.id}
+  need(d.places.filter(p=>p.creator===uid&&!p.open).length<10,'limit')
+  const p={id:'V'+(++d.seq),name,mandal,pin,creator:uid,requested:true,open:false,links:[],blocked:[],phc:'',phone:''}
+  d.places.push(p);event(p.id,op);return p.id
+ }
+ if(['place','switch','link','health','addArea'].includes(op)){
+  need(admin,'forbidden')
+  if(op==='addArea'){
+   let name=str(c.name,2,65),mandal=str(c.mandal,2,65),pin=str(c.pin,6,6);need(/^[1-9]\d{5}$/.test(pin))
+   need(!d.places.some(p=>p.pin===pin&&p.mandal.toLowerCase()===mandal.toLowerCase()&&p.name.split('|')[0].toLowerCase()===name.toLowerCase()),'duplicate')
+   const p={id:'V'+(++d.seq),name,mandal,pin,open:false,links:[],blocked:[],phc:'',phone:''}
+   d.places.push(p);event(p.id,op);return p.id
+  }
+  let p=place(c.id);need(p)
+  if(op==='place'){p.open=c.open===true;if(p.open)p.requested=false}
+  if(op==='switch'){need(item(c.service));p.blocked=p.blocked.filter(s=>s!==c.service);if(!c.active)p.blocked.push(c.service)}
+  if(op==='link'){
+   let b=place(c.other);need(b&&p.id!==b.id&&!p.requested&&!b.requested)
+   for(let [a,z] of [[p,b],[b,p]]){a.links=a.links.filter(id=>id!==z.id);if(c.active===true)a.links.push(z.id)}
+  }
+  if(op==='health'){
+   need(['asha','phc'].includes(c.kind))
+   const num=c.kind==='asha'?'ashaPhone':'phone'
+   if(c.phone){need(c.checked===true&&phoneRE.test(c.phone)&&typeof c.phone==='string','verify');p[c.kind]=str(c.name,2,45);p[num]=c.phone}
+   else{p[c.kind]='';p[num]=''}
+   if(c.kind==='asha')p.ashaUntil=now+90*86400000
+   else{p.healthChecked=day(0);p.edited=true}
+  }
+  event(p.id,op);return p.id
+ }
+ if(op==='order'){
+  need(Array.isArray(c.lines)&&c.lines.length>0&&c.lines.length<=8&&place(c.area)&&getDays().includes(c.date))
+  let a=c.address;need(a&&!a.phone,'private')
+  need([a.name,a.landmark,c.note].every(safeText),'private')
+  const paired=c.lines.some(k=>k.bundle)
+  if(paired){
+   const [goods,truck]=c.lines,shop=by(ls,goods.provider),driver=truck&&by(ls,truck.provider)
+   need(c.lines.length===2&&shop&&driver&&item(goods.service)?.group==='shop'&&truck.service==='haul'&&truck.bundle&&!goods.bundle&&truck.hour>goods.hour&&truck.qty===Math.ceil(goods.qty/10)&&driver.areas.includes(shop.base)&&allowed(d,driver).includes(shop.base),'load')
+  }
+  need(!a.other||a.consent===true,'consent')
+  const address={name:str(a.name,2,40),landmark:str(a.landmark,3,120),other:!!a.other}
+  if(a.point){need(Array.isArray(a.point)&&a.point.length===2&&a.point.every(Number.isFinite)&&Math.abs(a.point[0])<=85&&Math.abs(a.point[1])<=180);address.point=a.point}
+  let cart='C'+(++d.seq),results=[]
+  for(const line of c.lines){
+   const l=by(ls,line.provider),s=item(line.service);need(s&&l)
+   const q=int(line.qty,1,s.max),h=line.hour;need(times.includes(h))
+   need(eligible(d,l,c.area,s.id,c.date,h,q,null,uid),'busy')
+   need(line.total===q*l.price,'price')
+   const j={id:'G'+(++d.seq),cart,customer:uid,worker:l.owner,provider:l.id,name:l.name,service:s.id,qty:q,hour:h,end:h+duration(s,q),date:c.date,area:c.area,address,total:q*l.price,log:[],previous:[],method:c.method==='cash'?'cash':'platform',note:str(c.note||'',0,120),created:now}
+   j.scope=str(line.scope||'',0,240);need(safeText(j.scope),'private')
+   j.bundle=paired;j.messages=[]
+   if(s.group==='shop'){need(l.stock>=q,'load');l.stock-=q;j.pickupBase=l.base}
+   if(paired&&s.id==='haul')j.pickupBase=by(ls,c.lines[0].provider).base
+   stamp(j,c.consult?'enquiry':'requested');d.jobs.unshift(j);results.push(j.id)
+  }
+  return results
+ }
+ const j=by(d.jobs,c.id);need(j&&j.rev===c.rev,'stale')
+ const owner=j.customer===uid,worker=j.worker===uid,prev=j.state,l=by(ls,j.provider)
+ const check=(who,states)=>{need(who,'forbidden');need(states.includes(prev),'state')}
+ const recheck=()=>{need(eligible(d,l,j.area,j.service,j.date,j.hour,j.qty,j.id,j.customer)&&j.date>=day(0)&& (now<slotTime(j.date,j.hour)),'busy')}
+ const change=(provider,h,date,total)=>{
+  const n=by(ls,provider);need(n&&times.includes(h)&&getDays().includes(date)&&eligible(d,n,j.area,j.service,date,h,j.qty,j.id,j.customer),'busy')
+  need(total===n.price*j.qty,'price')
+  j.previous.unshift({name:j.name,total:j.total,date:j.date,hour:j.hour})
+  Object.assign(j,{name:n.name,worker:n.owner,provider:n.id,hour:h,end:h+duration(item(j.service),j.qty),date,total})
+ }
+ const twin=j.bundle&&d.jobs.find(x=>x.id!==j.id&&x.cart===j.cart)
+ function cancelAll(){
+  const pair=twin?[j,twin]:[j]
+  need(pair.every(x=>['enquiry','quoted','requested','confirmed','changed','rematch','travelling'].includes(x.state)),'state')
+  for(const x of pair){if(item(x.service).group==='shop')by(ls,x.provider).stock+=x.qty;stamp(x,'cancelled')}
+ }
+ switch(op){
+ case 'message':
+  check(worker||owner,['enquiry','quoted','requested','changed','confirmed','travelling','working','review'])
+  need(safeText(c.text)&&l.status==='approved','private');need(j.messages.length<60,'limit')
+  j.messages.push({from:worker?'provider':'customer',text:str(c.text,1,280),at:now});j.rev++;break
+ case 'accept':check(worker,['requested','enquiry']);recheck();stamp(j,prev==='enquiry'?'quoted':'confirmed');break
+ case 'decline':check(worker,['enquiry','quoted','requested','confirmed','travelling','changed']);if(twin||l.stock!=null){cancelAll();break}j.excluded=[...(j.excluded||[]),l.id];stamp(j,'rematch');break
+ case 'replace':check(owner,['enquiry','quoted','rematch','confirmed','requested','changed']);need(!twin&&l.stock==null,'load');j.messages=[];j.terms='';need(!(j.excluded||[]).includes(c.provider));change(c.provider,c.hour,c.date,c.total);stamp(j,'requested');break
+ case 'counter':check(worker,['requested','enquiry']);recheck();j.terms=str(c.terms||'',0,160);need(safeText(j.terms),'private')
+   if(twin)need(j.service==='haul'?c.hour>twin.hour:c.hour<twin.hour,'load')
+   need(times.includes(c.hour)&&eligible(d,l,j.area,j.service,j.date,c.hour,j.qty,j.id,j.customer),'busy')
+   j.previous.unshift({name:j.name,total:j.total,date:j.date,hour:j.hour})
+   j.total=int(c.total,1,50000*j.qty);j.hour=c.hour;j.end=c.hour+duration(item(j.service),j.qty);stamp(j,'changed');break
+ case 'agree':check(owner,['changed','quoted']);recheck();need(c.total===j.total,'price');stamp(j,'confirmed');break
+ case 'cancel':need(owner,'forbidden');cancelAll();break
+ case 'go':check(worker,['confirmed']);if(twin&&j.service==='haul')need(['review','due','sent','funded','paid'].includes(twin.state),'load');if(twin&&j.service!=='haul')need(twin.state==='confirmed','load');need(l.status==='approved');stamp(j,'travelling');break
+ case 'start':check(worker,['travelling']);need(l.status==='approved');need(now>=slotTime(j.date,j.hour)-1800000,'early');stamp(j,'working');break
+ case 'finish':check(worker,['working']);stamp(j,'review');break
+ case 'complete':check(owner,['review']);stamp(j,'due');break
+ case 'issue':need(safeText(c.reason),'private');check(owner||worker,['travelling','working','review','due','sent','funded']);j.held=prev;j.issue=str(c.reason,2,120);stamp(j,'hold');break
+ case 'resolve':need(safeText(c.reason),'private');check(admin,['hold']);j.resolution=str(c.reason,2,120);need(!c.cancel||['travelling','working','review'].includes(j.held),'state');stamp(j,c.cancel?'cancelled':j.held);break
+ case 'paidByUser':check(owner,['due']);j.customerRef=j.method==='cash'?'cash':str(c.ref,4,48);if(j.method==='platform')need(!d.jobs.some(x=>x.id!==j.id&&x.customerRef===j.customerRef),'duplicate');stamp(j,'sent');break
+ case 'verifyFunds':check(admin&&j.method==='platform',['sent']);need(c.checked===true);stamp(j,'funded');break
+ case 'release':
+   check(j.method==='cash'?worker:admin,[j.method==='cash'?'sent':'funded'])
+   need(c.checked===true&&!j.receipt)
+   const reference=j.method==='cash'?'cash-'+j.id:str(c.ref,4,48)
+   need(!d.jobs.some(x=>x.receipt&&x.receipt.reference===reference),'duplicate');need(j.method==='cash'||!reference.startsWith('cash-'))
+   j.receipt={reference,amount:j.total,at:now,provider:j.provider};stamp(j,'paid');break
+ case 'rate':check(owner,['paid']);need(!j.rating);j.rating=int(c.stars,1,5);j.rev++;event(j.id,'rated');break
+ default:need(false)
+ }
+ return j.id
+}
+function apply(d,u,c){const db=JSON.parse(JSON.stringify(d));const result=main(db,u,c);db.rev++;return {db,result}}
+function view(d,u){
+ const uid=u.id,admin=u.admin===true,staff=u.role==='provider'
+ const jobs=d.jobs.filter(j=>admin||(staff?j.worker===uid:j.customer===uid)).map(j=>{
+   let x={...j},contact=activeContact.includes(j.state)&&by(d.listings,j.provider)?.status==='approved'
+   if(j.customer!==uid&&!admin&&!contact)delete x.address
+   if(!admin&&j.customer!==uid)delete x.customerRef
+   return x
+ })
+ const listings=d.listings.filter(l=>admin||(staff?l.owner===uid:l.status==='approved'&&l.active&&enabled(d,l.base,l.service))).map(l=>{let x={...l};if(!admin){delete x.phone;if(!staff)delete x.opt}return x})
+ const blocks=d.jobs.filter(blocking).filter(j=>!staff||j.worker===uid).map(({worker,date,hour,end,state,id,held})=>({worker,date,hour,end,state:state==='hold'?held:state,id}))
+ return {rev:d.rev,jobs,places:d.places.filter(p=>!p.requested||admin||p.creator===uid||p.requesters?.includes(uid)).map(p=>{let x={...p};delete x.creator;delete x.requesters;if(!u.signedIn||p.ashaUntil<Date.now()){x.asha='';x.ashaPhone=''}return x}),listings,blocks,events:admin?d.events.slice(-50):[]}
+}
+return {catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,options,apply,view,phoneRE,activeContact}
+})()
+if(typeof module!=='undefined')module.exports=GS
+

@@ -27,7 +27,7 @@ async function keyFor(kid){
 }
 async function googleIdentity(jwt,client,nonce,allowed,getKey=keyFor){
  const reject=()=>{throw Error('identity')}
- if(!client||!nonce||!allowed||typeof jwt!=='string'||jwt.length>10000)reject()
+ if(!client||!nonce||typeof jwt!=='string'||jwt.length>10000)reject()
  const parts=jwt.split('.')
  if(parts.length!==3||!parts.every(x=>/^[a-zA-Z0-9_-]+$/.test(x)))reject()
  const unpack=p=>JSON.parse(Buffer.from(p,'base64url').toString('utf8'))
@@ -39,9 +39,9 @@ async function googleIdentity(jwt,client,nonce,allowed,getKey=keyFor){
  if(!['accounts.google.com','https://accounts.google.com'].includes(c.iss)||c.aud!==client||
   (c.azp&&c.azp!==client)||c.nonce!==nonce||!Number.isInteger(c.exp)||c.exp<=now||
   !Number.isInteger(c.iat)||c.iat>now+60||c.iat<now-600||c.email_verified!==true||
-  typeof c.sub!=='string'||!c.sub||typeof c.email!=='string'||hash(c.email)!==allowed)reject()
+  typeof c.sub!=='string'||!c.sub||typeof c.email!=='string'||allowed&&hash(c.email)!==allowed)reject()
  // Only Google-managed Gmail or verified Workspace accounts for staff.
- if(!c.email.toLowerCase().endsWith('@gmail.com')&&!c.hd)reject()
+ if(allowed&&!c.email.toLowerCase().endsWith('@gmail.com')&&!c.hd)reject()
  return {subject:hash('google:'+c.sub),emailHash:hash(c.email)}
 }
 module.exports={googleIdentity,hash}

@@ -1,38 +1,34 @@
 'use strict'
-// Deployment smoke checks never enter a credential, request an OTP or create orders.
+// Live smoke checks never use credentials, sign anyone in, or write bookings.
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const customer='https://gramsetu-ai-customer-pilot.onrender.com'
+const {sites}=require('./private/operator.cjs')
 async function load(url,match,opts={}){
- for(let n=0;n<6;n++){
+ for(let n=0;n<5;n++){
   try{
-   const res=await fetch(url,{...opts,signal:AbortSignal.timeout(45000)})
+   const res=await fetch(url,{...opts,signal:AbortSignal.timeout(65000)})
    const html=await res.text()
-   if(res.ok&&match(html,res))return {html,res}
+   if(match(html,res))return
    console.log('Retry',new URL(url).pathname,res.status)
   }catch(e){console.log('Retry',e.name)}
-  await new Promise(done=>setTimeout(done,4000))
+  await new Promise(done=>setTimeout(done,4500))
  }
- throw Error('Unavailable or unexpected response from '+new URL(url).host+new URL(url).pathname)
+ throw Error('Unexpected result at '+url)
 }
-async function verify(role){
- const base='https://gramsetu-ai-'+role+'-private.onrender.com'
- const launcher=fs.readFileSync('web-test/public/'+role+'.html','utf8')
- await load(customer+'/'+role+'.html',body=>body===launcher)
- const {res}=await load(base+'/healthz',text=>text.trim()==='ready',{headers:{origin:customer}})
- assert.equal(res.headers.get('access-control-allow-origin'),customer)
- for(const path of ['/','/?utm_source=chatgpt.com','/'+role+'/']){
-  const {html,res}=await load(base+path,t=>t.includes('Private access')&&(t.includes('type="password"')||t.includes('accounts.google.com/gsi/client')))
-  assert(!html.includes('const ROLE=')&&!html.includes('const postalData='))
-  assert(res.headers.get('cache-control')?.includes('no-store'))
-  assert.equal(res.headers.get('referrer-policy'),'strict-origin-when-cross-origin')
-  if(path==='/')console.log('Live',role,html.includes('gsi/client')?'Google configured':html.includes('name="email"')?'approved email and password':'private password fallback')
+async function verify([role,base]){
+ const body=fs.readFileSync('web-test/'+role+'.html','utf8')
+ assert(!/tester invite|test · no money|accessCode|pair provider/i.test(body))
+ await load(base+'/',(h,r)=>r.ok&&h===body)
+ if(role!=='customer'){
+  await load(sites.customer+'/'+role+'.html',(h,r)=>r.ok&&h===fs.readFileSync('web-test/public/'+role+'.html','utf8'))
+  await load(base+'/healthz',(h,r)=>h==='ready'&&r.headers.get('access-control-allow-origin')===sites.customer,{headers:{origin:sites.customer}})
  }
- console.log('PASS',role,'live launcher, readiness, private login and role deep links')
- if(role==='admin'){
-  const r=await fetch(base+'/bridge/request',{method:'OPTIONS',headers:{origin:customer,'access-control-request-method':'POST','access-control-request-headers':'content-type,x-gramsetu'}})
-  assert.equal(r.status,204)
-  assert.equal(r.headers.get('access-control-allow-origin'),customer)
-  console.log('PASS allowed customer handshake on live HTTPS relay')
- }
+ const headers={origin:base,'X-GramSetu':'5','Content-Type':'application/json'}
+ await load(sites.admin+'/api/sync',(h,r)=>{
+  if(r.headers.get('access-control-allow-origin')!==base)return false
+  const obj=JSON.parse(h)
+  if(role!=='customer')return r.status===401&&obj.error==='locked'&&!obj.view
+  return r.status===200&&obj.me.id==='visitor'&&!obj.me.signedIn&&obj.view?.rev>0&&!obj.view.jobs.length&&obj.view.listings.every(l=>!l.phone&&l.status==='approved'&&l.active)
+ },{method:'POST',headers,body:'{}'})
+ console.log('PASS deployed',role,'current UI and signed-out access policy')
 }
-Promise.all([verify('admin'),verify('provider'),load(customer+'/',html=>html===fs.readFileSync('web-test/customer.html','utf8')).then(()=>console.log('PASS live customer site matches new build'))]).catch(e=>{console.error(e.name,e.message.slice(0,180));process.exitCode=1})
+Promise.all(Object.entries(sites).map(verify)).catch(e=>{console.error(e.message.slice(0,180));process.exitCode=1})

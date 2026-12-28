@@ -1,119 +1,81 @@
 'use strict'
-// One service per staff role. No static file server or unauthenticated asset route.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path')
-const {randomBytes,createHash,timingSafeEqual}=require('node:crypto')
-const digest=s=>createHash('sha256').update(s,'utf8').digest()
-const {bridge,clients}=require('./bridge.cjs')
-const {googleIdentity,hash}=require('./google.cjs')
-const signIn=require('./signin.cjs')
-function operator({role,pass,production=true,publicUrl,origins=clients,client='',allowed='',secret='',hub='https://gramsetu-ai-admin-private.onrender.com',request=fetch,identity=googleIdentity,ttl=12*3600000}){
- if(!['admin','provider'].includes(role)||typeof pass!=='string'||pass.length<28)throw Error('Private access configuration required')
- if(client&&(!/^[0-9]+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(client)||!/^[a-f0-9]{64}$/.test(allowed)))throw Error('Google client and approved account required')
- if(secret&&secret.length<32)throw Error('Private team configuration required')
- const name=role==='admin'?'Admin':'Provider'
- const expected=digest(pass)
- const site=publicUrl?new URL(publicUrl).origin:null
- if(site&&!site.startsWith('https://'))throw Error('HTTPS required')
- const entryPaths=new Set(['/', '/'+role, '/'+role+'/', '/'+role+'.html'])
- const page=fs.readFileSync(path.resolve(__dirname,'..',role+'.html'))
- const cookie=production?'__Host-GramSetu':'GramSetuLocal'
- const relay=role==='admin'?bridge({origins,secret}):null
- const sessions=new Map(),minute=60000
- let failed=0,reset=Date.now()+5*minute
- // A no-referrer policy makes browsers send Origin: null on form POST.
- // Keep the origin on our own form while withholding it on external navigation.
- const controls={'Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','Cross-Origin-Opener-Policy':'same-origin-allow-popups','X-Robots-Tag':'noindex, nofollow','Permissions-Policy':'microphone=(self),camera=(),geolocation=()','Content-Security-Policy':"frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}
- const challenges=new Map()
- const key=()=>randomBytes(32).toString('hex')
- async function handle(req,res){
-  const respond=(status,text,headers={})=>{res.writeHead(status,{...controls,'Content-Type':'text/html; charset=utf-8',...headers});res.end(text)}
-  const json=(code,obj)=>respond(code,JSON.stringify(obj),{'Content-Type':'application/json'})
+const openMarket=require('./store.cjs')
+const createMarket=require('./market.cjs')
+const sites={admin:'https://gramsetu-ai-admin-private.onrender.com',provider:'https://gramsetu-ai-provider-private.onrender.com',customer:'https://gramsetu-ai-customer-pilot.onrender.com'}
+const exposed=new Set('invalid credentials mobile longer rotate locked limit disabled exists consent forbidden private busy stale price state early load duplicate range verify unconfirmed phone aiUnavailable googleOnly oauthFormat'.split(' '))
+function operator({role,env,store,origins=sites,identity,request,html}){
+ if(!['admin','provider'].includes(role))throw Error('Invalid service role')
+ const market=role==='admin'?createMarket(store,{env,identity,request}):null
+ const page=html||fs.readFileSync(path.join(__dirname,'..',role+'.html'))
+ const counters=new Map()
+ const common={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','X-Robots-Tag':'noindex, nofollow','Permissions-Policy':'microphone=(self),camera=(),geolocation=(self)','Cross-Origin-Opener-Policy':'same-origin-allow-popups','Content-Security-Policy':"frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}
+ const server=http.createServer(async(req,res)=>{
+  const reply=(code,obj,type='application/json; charset=utf-8')=>{
+   if(res.writableEnded||res.destroyed)return
+   res.writeHead(code,{...common,'Content-Type':type})
+   res.end(type.startsWith('application/json')?JSON.stringify(obj):obj)
+  }
+  const url=req.url.split('?',1)[0],origin=req.headers.origin
+  const client=Object.keys(origins).find(k=>origins[k]===origin)
   const read=req.method==='GET'||req.method==='HEAD'
-  const pathname=req.url.split('?',1)[0]
-  if(pathname==='/healthz'&&read)return respond(200,'ready',{'Content-Type':'text/plain','Access-Control-Allow-Origin':origins.customer,'X-GramSetu-Role':role})
-  const get=name=>(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1)
-  const token=get(cookie),now=Date.now(),trusted=site||'https://'+req.headers.host
-  for(const [id,s] of sessions)if(s.until<=now)sessions.delete(id)
-  for(const [id,s] of challenges)if(s.until<=now)challenges.delete(id)
-  if(now>reset){failed=0;reset=now+5*minute}
-  const session=sessions.get(token)
-  const signed=!!session?.phone
-  const set=(v,seconds,n=cookie)=>n+'='+v+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+seconds+(production?'; Secure':'')
-  const redirect=values=>respond(303,'',{Location:'/','Set-Cookie':values})
-  const login=(code,msg='',mobile=false)=>{
-   const nonce=key(),headers={}
-   if(client&&!mobile){
-    if(challenges.size>=2048)challenges.delete(challenges.keys().next().value)
-    const id=key()
-    challenges.set(id,{nonce,until:Date.now()+5*minute})
-    headers['Set-Cookie']=set(id,300,cookie+'Challenge')
+  try{
+   if(read&&url==='/healthz'){
+    if(market)await store.revision()
+    res.setHeader('Access-Control-Allow-Origin',origins.customer)
+    res.setHeader('X-GramSetu-Role',role)
+    return reply(200,'ready','text/plain')
    }
-   respond(code,signIn({role,client,nonce,mobile,msg,hasOwner:!!allowed}),headers)
+   if(read&&['/','/'+role,'/'+role+'/','/'+role+'.html'].includes(url))return reply(200,page,'text/html; charset=utf-8')
+   if(!market||!/^\/api\/(config|settings|signin|sync|action|logout|signal|guide|speak|transcribe|assist)$/.test(url))return reply(404,{error:'missing'})
+   if(!client)return reply(403,{error:'forbidden'})
+   res.setHeader('Vary','Origin')
+   res.setHeader('Access-Control-Allow-Origin',origin)
+   if(req.method==='OPTIONS'){
+    res.setHeader('Access-Control-Allow-Methods','POST')
+    res.setHeader('Access-Control-Allow-Headers','content-type,x-gramsetu,x-session')
+    res.setHeader('Access-Control-Max-Age','1200')
+    return reply(204,{})
+   }
+   if(req.method!=='POST'||req.headers['x-gramsetu']!=='5'||req.headers['content-type']?.split(';')[0]!=='application/json')return reply(403,{error:'forbidden'})
+   const op=url.slice(5),max=op==='transcribe'?1150000:42000
+   const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').at(-1).trim().slice(0,100)
+   const id=ip+':'+op,now=Date.now()
+   const c=counters.get(id)
+   if(!c||c.end<=now)counters.set(id,{n:0,end:now+60000})
+   if(counters.size>3000)for(const [k,v] of counters)if(v.end<=now)counters.delete(k)
+   if(++counters.get(id).n>({signin:20,config:100,action:160,sync:900,guide:70,signal:380}[op]||40))return reply(429,{error:'limit'})
+   let raw=''
+   req.setEncoding('utf8')
+   for await(const part of req){raw+=part;if(Buffer.byteLength(raw)>max)return reply(413,{error:'invalid'})}
+   let body
+   try{body=JSON.parse(raw)}catch{return reply(400,{error:'invalid'})}
+   if(!body||typeof body!=='object'||Array.isArray(body))return reply(400,{error:'invalid'})
+   const cookie='__Host-GramSetuMain'
+   const token=client==='admin'?(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'':req.headers['x-session']||''
+   const data=await market.run(client,op,body,token,ip)
+   if(client==='admin'&&['signin','logout'].includes(op)){
+    res.setHeader('Set-Cookie',cookie+'='+(data.token||'')+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(op==='logout'?0:28800))
+    delete data.token
+   }
+   return reply(200,data)
+  }catch(err){
+   const e=exposed.has(err.message)?err.message:'offline'
+   if(e==='offline')console.error('Request could not complete',err.name,typeof err.code==='string'&&/^[A-Z0-9_]{1,20}$/.test(err.code)?err.code:'')
+   return reply(e==='offline'?503:e==='limit'?429:e==='locked'||e==='credentials'?401:e==='forbidden'?403:400,{error:e})
   }
-  if(relay&&pathname.startsWith('/bridge/'))return relay(req,res,{signed,site:trusted})
-  if(read&&entryPaths.has(pathname)){
-   if(!signed)return login(200,'',!!session)
-   return respond(200,page)
-  }
-  if(req.method!=='POST'||!['/unlock','/google','/mobile','/logout','/staff/connect'].includes(req.url))return respond(404,'No resource')
-  if(production&&req.headers.origin!==trusted)return login(403,'Open this page directly in Chrome or Safari and try again.')
-  if(req.url==='/logout'){sessions.delete(token);return redirect([set('',0),set('',0,cookie+'Challenge')])}
-  if(req.url==='/staff/connect'){
-   if(role!=='provider'||!signed||req.headers['x-gramsetu']!=='4')return json(403,{error:'locked'})
-   if(!secret)return json(409,{error:'waiting'})
-   if(session.connecting)return json(429,{error:'waiting'})
-   session.connecting=true
-   try{
-    const response=await request(hub+'/bridge/staff',{method:'POST',headers:{'Content-Type':'application/json','X-GramSetu':'4',Authorization:'Bearer '+secret},body:'{}',redirect:'error',signal:AbortSignal.timeout(21000)})
-    const v=await response.json()
-    if(v.error||!v.data?.token)return json(409,{error:v.error==='another'?'another':'waiting'})
-    return json(200,v.data)
-   }catch{return json(502,{error:'cold'})}
-   finally{session.connecting=false}
-  }
-  if(!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded'))return respond(415,'Invalid form')
-  let raw=''
-  req.setEncoding('utf8')
-  for await(const part of req){raw+=part;if(raw.length>15000)return respond(413,'Please reload and try again.')}
-  const form=new URLSearchParams(raw)
-  if(req.url==='/mobile'){
-   if(!session||signed)return login(401,'Sign in to continue.')
-   const phone=(form.get('phone')||'').replace(/[()\s-]/g,'').replace(/^(?:\+91|91)(?=\d{10}$)/,'')
-   if(!/^[6-9][0-9]{9}$/.test(phone))return login(400,'Enter a 10-digit Indian mobile number beginning with 6, 7, 8 or 9.',true)
-   sessions.delete(token)
-   const id=key()
-   sessions.set(id,{subject:session.subject,phone,until:Date.now()+ttl})
-   return redirect(set(id,Math.floor(ttl/1000)))
-  }
-  let subject
-  if(client){
-   if(req.url!=='/google')return login(403,'Use the Google account approved for this role.')
-   const challenge=get(cookie+'Challenge'),record=challenges.get(challenge)
-   challenges.delete(challenge)
-   if(!record)return login(403,'This sign-in expired. Please try again.')
-   try{
-    const identityResult=await identity(form.get('credential'),client,record.nonce,allowed)
-    if(!identityResult.subject||identityResult.emailHash!==allowed)throw Error('identity')
-    subject=identityResult.subject
-   }catch{return login(403,'Could not verify this account. Select the approved Google account and try again.')}
-  }else{
-   if(req.url!=='/unlock')return login(403,'Google sign-in is awaiting setup.')
-   if(failed>=14)return login(429,'Too many attempts. Please wait five minutes.')
-   const valid=timingSafeEqual(digest((form.get('pass')||'').trim()),expected)
-   if(!valid||allowed&&hash(form.get('email')||'')!==allowed){failed++;return login(401,'Check your private sign-in details and retry.')}
-   subject='owner'
-  }
-  if(sessions.size>=64)sessions.delete(sessions.keys().next().value)
-  sessions.delete(token)
-  const next=key()
-  sessions.set(next,{subject,until:Date.now()+10*minute})
-  return redirect([set(next,600),set('',0,cookie+'Challenge')])
+ })
+ return server
+}
+if(require.main===module)(async()=>{
+ const env=process.env,role=env.GS_ROLE
+ let store
+ if(role==='admin'){
+  if(!env.GS_OPERATOR_EMAIL_SHA256||!env.GS_ADMIN_PASSWORD_HASH)throw Error('Staff account missing')
+  store=await openMarket({url:env.DATABASE_URL,dbfile:env.RENDER?null:env.GS_DB||'gramsetu.sqlite'})
  }
- return http.createServer((req,res)=>handle(req,res).catch(()=>{if(!res.headersSent)res.writeHead(400,controls);res.end('Reload and try again.')}))
-}
-if(require.main===module){
- const env=process.env
- const srv=operator({role:env.GS_ROLE,pass:env.GS_OPERATOR_PASS,publicUrl:env.RENDER_EXTERNAL_URL,client:env.GOOGLE_CLIENT_ID||'',allowed:env.GS_OPERATOR_EMAIL_SHA256||'',secret:env.GS_TEAM_SECRET||''})
- srv.listen(Number(env.PORT)||10000,'0.0.0.0',()=>console.log('Private operator gateway ready'))
-}
-module.exports=operator
+ const srv=operator({role,env,store})
+ srv.listen(Number(env.PORT)||10000,'0.0.0.0',()=>console.log('GramSetu 5 ready',role,store?'shared store connected':'client'))
+ process.on('SIGTERM',()=>srv.close(async()=>{if(store)await store.close();process.exit(0)}))
+})().catch(e=>{console.error('Startup failed. Check service configuration and database connectivity.',e.name);process.exit(1)})
+module.exports={operator,sites}
