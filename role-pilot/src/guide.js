@@ -1,3 +1,4 @@
+const guides={farm:'Crop advice|పంట సలహా|फ़सल सलाह',student:'Study help|చదువు|पढ़ाई',exam:'Government jobs|ప్రభుత్వ ఉద్యోగాలు|सरकारी नौकरी',pension:'Pension|పింఛను|पेंशन',bank:'Bank visit|బ్యాంకు|बैंक',forms:'Applications|దరఖాస్తులు|आवेदन'}
 let guideTopic='',guideResponse='',guideSearch='',found={}
 function guideCards(){
  const term=guideSearch.trim().toLowerCase()

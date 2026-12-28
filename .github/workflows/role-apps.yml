@@ -25,7 +25,7 @@ jobs:
           ls "$ANDROID_HOME/build-tools/" "$ANDROID_HOME/platforms"
           test -x "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
           if [ -f role-pilot/release.sh ]; then echo "READY=1" >> "$GITHUB_ENV"; fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         if: env.READY == '1'
         with:
           node-version: 24
@@ -44,3 +44,22 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish verified GramSetu Customer, Provider and Admin APKs"
           gh auth setup-git
           git push origin HEAD:main
+  browser-qa:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 6
+    steps:
+      - name: Fetch public app source
+        run: |
+          git clone --single-branch --branch main --depth=3 "https://github.com/$GITHUB_REPOSITORY.git" .
+          git checkout --detach "$GITHUB_SHA"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Three phone-sized browser sessions and private audio
+        run: |
+          cd role-pilot
+          npm install --ignore-scripts --no-audit --no-fund
+          node build.js
+          node tests/browsers.cjs
