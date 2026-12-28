@@ -44,8 +44,12 @@ jobs:
           PGDATABASE: qa
         run: |
           set -euo pipefail
-          export PATH="$(find /usr/lib/postgresql -name pg_dump | sort -V | tail -1 | xargs dirname):$PATH"
-          snapshot="$RUNNER_TEMP/qa.dump"
+          # Use the database container's own PostgreSQL 16 tools for both directions.
+          db=${{ job.services.db.id }}
+          docker exec "$db" mkdir -p /release/ops
+          docker cp ops/snapshot.sh "$db:/release/ops/snapshot.sh"
+          docker exec -i -w /release -e PGHOST -e PGDATABASE -e PGUSER -e PGPASSWORD "$db" bash -euo pipefail <<'CHECK'
+          snapshot=/tmp/qa.dump
           bash ops/snapshot.sh export "$snapshot"
           createdb recovered
           PGDATABASE=recovered bash ops/snapshot.sh restore "$snapshot"
@@ -56,6 +60,7 @@ jobs:
           done
           test "$(PGDATABASE=recovered psql -XAqt -c 'select count(*) from gs_sessions')" = 0
           echo "PASS isolated backup and restore without sessions"
+          CHECK
       - name: Verify three browser roles, approval, availability and code-free orders
         run: NODE_PATH="$PWD/qa-tools/node_modules" node web-test/verify.cjs
       - name: Exercise simulated Google sign-in on both 360px clients
