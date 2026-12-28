@@ -1,0 +1,24 @@
+# Existing Admin service becomes the marketplace API. Apply with "adopt" only.
+services:
+  - type: web
+    name: gramsetu-ai-admin-private
+    runtime: node
+    region: singapore
+    plan: free
+    branch: main
+    rootDir: web-test
+    buildCommand: node private/check.cjs
+    startCommand: node private/operator.cjs
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gramsetu-market
+          property: connectionString
+databases:
+  - name: gramsetu-market
+    region: singapore
+    plan: free
+    postgresMajorVersion: "16"
+    ipAllowList: []
