@@ -60,26 +60,21 @@ jobs:
           adb shell wm density 360
           adb shell wm size 1080x1920
           for role in Customer Provider Admin; do
-            package=in.gramsetu.${role,,}
-            adb install "three APKs/GramSetu-$role.apk"
-            adb shell am start -W -n "$package/.FieldActivity" | grep 'Status: ok'
-            sleep 7
-            adb shell dumpsys activity activities > "$RUNNER_TEMP/activities"
-            grep -m 1 -E "(mResumedActivity|topResumedActivity|ResumedActivity).*$package" "$RUNNER_TEMP/activities"
-            adb shell uiautomator dump /sdcard/window.xml >/dev/null
-            adb exec-out cat /sdcard/window.xml > "$RUNNER_TEMP/view.xml"
-            grep -q 'android.webkit.WebView' "$RUNNER_TEMP/view.xml"
-            grep -Eqi "GramSetu|$role" "$RUNNER_TEMP/view.xml"
-            adb exec-out screencap -p > "$RUNNER_TEMP/$role.png"
-            test -s "$RUNNER_TEMP/$role.png"
-            adb shell am force-stop "$package"
-            echo "PASS $role launcher and WebView"
+            pkg="in.gramsetu.${role,,}live"
+            apk="three APKs/GramSetu-$role.apk"
+            url="https://gramsetu-ai-customer-pilot.onrender.com/"
+            if [ "$role" != "Customer" ]; then url+="${role,,}.html"; fi
+            unzip -p "$apk" classes.dex | strings | grep -Fx "$url"
+            adb install "$apk"
+            adb shell pm path "$pkg" | grep '^package:'
+            adb logcat -c
+            adb shell am start -W -n "$pkg/.FieldActivity" | grep 'Status: ok'
+            sleep 2
+            adb logcat -d > "$RUNNER_TEMP/app.log"
+            if grep -E "FATAL EXCEPTION|Process: $pkg," "$RUNNER_TEMP/app.log"; then exit 1; fi
+            grep -m1 -E 'START .*android.intent.action.VIEW.*gramsetu-ai-customer-pilot.onrender.com' "$RUNNER_TEMP/app.log"
+            adb shell am force-stop "$pkg"
+            adb shell input keyevent 3
+            echo "PASS $role installation, launch and browser handoff"
           done
           test "$(adb shell pm list packages | grep -c 'in.gramsetu.')" -eq 3
-          if cmp -s "$RUNNER_TEMP/Customer.png" "$RUNNER_TEMP/Admin.png"; then exit 1; fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: three-app-emulator
-          retention-days: 3
-          path: ${{ runner.temp }}/*.png

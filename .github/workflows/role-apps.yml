@@ -1,65 +1,31 @@
-name: Build and verify GramSetu role apps
+name: Check Android launcher builds
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - 'role-pilot/**'
-      - '.github/workflows/role-apps.yml'
+    paths: ['web-launchers/**', '.github/workflows/role-apps.yml']
 permissions:
-  contents: write
-concurrency:
-  group: gramsetu-role-build
-  cancel-in-progress: true
+  contents: read
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 8
     steps:
-      - name: Check out the exact public source and inspect the Android build environment
+      - name: Check out the exact launcher source
         run: |
-          set -euo pipefail
-          git clone --single-branch --branch main --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" .
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          unzip -tq GramSetu-3-Kit.zip
-          ls "$ANDROID_HOME/build-tools/" "$ANDROID_HOME/platforms"
-          test -x "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          if [ -f role-pilot/release.sh ]; then echo "READY=1" >> "$GITHUB_ENV"; fi
-      - uses: actions/setup-node@v6
-        if: env.READY == '1'
-        with:
-          node-version: 24
-      - name: Build, verify and test all three applications
-        if: env.READY == '1'
-        run: bash role-pilot/release.sh
-      - name: Save the verified pilot packages
-        if: env.READY == '1'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for app in Customer Provider Admin; do test -s "three APKs/GramSetu-$app.apk"; done
-          git add -- 'three APKs/GramSetu-Customer.apk' 'three APKs/GramSetu-Provider.apk' 'three APKs/GramSetu-Admin.apk' 'three APKs/SHA256SUMS.txt' 'three APKs/GramSetu-Role-Kit.zip'
-          if git diff --cached --quiet; then exit 0; fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish verified GramSetu Customer, Provider and Admin APKs"
-          gh auth setup-git
-          git push origin HEAD:main
-  browser-qa:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    timeout-minutes: 6
-    steps:
-      - name: Fetch public app source
-        run: |
-          git clone --single-branch --branch main --depth=3 "https://github.com/$GITHUB_REPOSITORY.git" .
+          git clone --single-branch --branch main --depth=8 "https://github.com/$GITHUB_REPOSITORY.git" .
           git checkout --detach "$GITHUB_SHA"
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - name: Three phone-sized browser sessions and private audio
+      - name: Rebuild the three browser launchers on a clean runner
         run: |
-          cd role-pilot
-          npm install --ignore-scripts --no-audit --no-fund
-          node build.js
-          node tests/browsers.cjs
+          if ! command -v rsvg-convert && ! command -v inkscape; then
+            sudo apt-get update -qq
+            sudo apt-get install -y librsvg2-bin
+          fi
+          export APK_DIR="$RUNNER_TEMP/launchers"
+          export BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
+          export ANDROID_JAR=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -1)
+          bash web-launchers/build.sh
+          for r in Admin Provider Customer; do
+            cmp <(unzip -p "$APK_DIR/GramSetu-$r.apk" assets/index.html) <(unzip -p "three APKs/GramSetu-$r.apk" assets/index.html)
+            echo "PASS $r regenerated and target verified"
+          done
