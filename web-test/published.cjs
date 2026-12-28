@@ -16,11 +16,11 @@ async function verify([role,origin]){
  assert.equal(r.status,200)
  const html=await r.text()
  if(role==='customer'){
-  assert.equal(html.length,fs.readFileSync('web-test/customer.html','utf8').length)
-  assert(html===fs.readFileSync('web-test/customer.html','utf8'))
-  console.log('PASS public customer URL serves the APK interface')
+  const same=html===fs.readFileSync('web-test/customer.html','utf8')
+  if(!same)assert(html===require('node:child_process').execFileSync('unzip',['-p','three APKs/GramSetu-Role-Kit.zip','dist/customer.html'],{encoding:'utf8',maxBuffer:4e6}))
+  console.log(same?'PASS customer URL serves upgraded web client':'Pre-deployment check. Previous version of customer is still live.')
  }else{
-  assert(html.includes('Private access')&&html.includes('type="password"'))
+  assert(html.includes('Private access')&&(html.includes('type="password"')||html.includes('accounts.google.com/gsi/client')))
   assert(!html.includes('const ROLE=')&&!html.includes('const postalData='))
   assert(r.headers.get('cache-control')?.includes('no-store'))
   console.log('PASS only the access screen is served at the '+role+' URL')

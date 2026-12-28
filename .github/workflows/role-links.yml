@@ -16,7 +16,6 @@ jobs:
           git clone --single-branch --branch main --depth=5 "https://github.com/$GITHUB_REPOSITORY.git" .
           git checkout --detach "$GITHUB_SHA"
           unzip -p 'three APKs/GramSetu-Role-Kit.zip' package-lock.json > role-pilot/package-lock.json
-          for role in customer provider admin; do cmp web-test/$role.html <(unzip -p 'three APKs/GramSetu-Role-Kit.zip' dist/$role.html); done
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -24,5 +23,6 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund --prefix role-pilot
           node web-test/private/check.cjs
-          node web-test/published.cjs
+          node web-test/build-web.cjs --check
           NODE_PATH="$PWD/role-pilot/node_modules" node web-test/verify.cjs
+          node web-test/published.cjs

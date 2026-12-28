@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://gramsetu-ai-provider-private.onrender.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Open GramSetu Provider</title>
+<style>
+*{box-sizing:border-box}body{background:#edf4ef;color:#173d35;font:17px/1.55 system-ui;margin:0;padding:clamp(16px,6vw,36px)}main{margin:9vh auto 0;max-width:440px;padding:28px;background:#fff;border-radius:24px;box-shadow:0 12px 50px #19343710}header{font-size:16px;display:flex;align-items:center;gap:10px;color:#08614b;font-weight:700}svg{width:36px}h1{font-size:27px;line-height:1.25;letter-spacing:-.7px;margin:28px 0 12px}p{margin:10px 0 16px}progress{height:12px;accent-color:#087357;width:100%;margin:12px 0}small{display:block;font-size:14px;color:#4e655f}button{font:inherit;color:white;border:0;border-radius:14px;background:#08614b;width:100%;padding:12px;font-weight:bold;margin:12px 0}a{display:inline-block;color:#075643;margin-top:20px}
+</style></head><body><main>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#08614b"/><path d="M7 28q13-18 26 0M8 18l12-8 12 8M13 16v5m14-5v5" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>GramSetu AI · Provider</header>
+<h1 id="state">Opening Provider…</h1>
+<p id="message" role="status">Checking the private service. It can take about a minute to start after a break.</p>
+<progress aria-label="Connecting"></progress>
+<small>Keep this page open. Sign in only on the private Provider website.</small>
+<button hidden>Try again</button>
+<a href="https://gramsetu-ai-provider-private.onrender.com/">Go directly to Provider</a>
+</main>
+<script>
+const home=document.querySelector('a').href,button=document.querySelector('button'),meter=document.querySelector('progress')
+async function launch(){
+ button.hidden=true;meter.hidden=false
+ const line=document.getElementById('message'),title=document.getElementById('state')
+ title.textContent='Opening Provider…'
+ for(let n=0;n<10;n++){
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),8000)
+  try{
+   const r=await fetch(home+'healthz',{credentials:'omit',cache:'no-store',signal:stop.signal,redirect:'error'})
+   if(r.ok&&(await r.text()).trim()==='ready'){title.textContent='Provider is ready';location.replace(home);return}
+  }catch{}finally{clearTimeout(timer)}
+  line.textContent=navigator.onLine?'Still waiting for Provider. Retrying automatically…':'Check your internet connection. Retrying automatically…'
+  await new Promise(done=>setTimeout(done,Math.min(1200*(n+1),4500)))
+ }
+ title.textContent='Provider hasn’t responded yet'
+ line.textContent='Please check your connection and try again. Your browser data is unchanged.'
+ meter.hidden=true;button.hidden=false
+}
+button.onclick=launch
+launch()
+</script></body></html>
