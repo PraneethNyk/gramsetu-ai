@@ -1,73 +1,117 @@
-# GramSetu AI · Pilot handoff
+# GramSetu AI 5 · Field guide
 
-## GramSetu pilot · Web access and Android
+**29 December 2026** · English, తెలుగు and हिन्दी · Android 8+ or a recent mobile browser
 
-| Open the website | Android browser launcher |
-| --- | --- |
-| [Admin](https://gramsetu-ai-customer-pilot.onrender.com/admin.html) | [GramSetu-Admin-Web.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/Web/GramSetu-Admin-Web.apk) |
-| [Provider](https://gramsetu-ai-customer-pilot.onrender.com/provider.html) | [GramSetu-Provider-Web.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/Web/GramSetu-Provider-Web.apk) |
-| [Customer](https://gramsetu-ai-customer-pilot.onrender.com/) | [GramSetu-Customer-Web.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/Web/GramSetu-Customer-Web.apk) |
+| Role | Open in browser | Android 8+ |
+| --- | --- | --- |
+| Customer | [Find a service](https://gramsetu-ai-customer-pilot.onrender.com/) | [GramSetu-Customer.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Customer.apk) |
+| Provider | [Offer a service](https://gramsetu-ai-customer-pilot.onrender.com/provider.html) | [GramSetu-Provider.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Provider.apk) |
+| Admin | [Manage the area](https://gramsetu-ai-customer-pilot.onrender.com/admin.html) | [GramSetu-Admin.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Admin.apk) |
 
-[Full pilot ZIP, sources, tests and installers](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Browser and authentication tests](https://github.com/PraneethNyk/gramsetu-ai/actions/workflows/role-links.yml) · [Download verification](https://github.com/PraneethNyk/gramsetu-ai/actions/workflows/role-archive.yml)
+[All three APKs, source, checks and operating guide](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Checksums](https://github.com/PraneethNyk/gramsetu-ai/blob/main/three%20APKs/SHA256SUMS.txt)
 
-### Start a connected test
+The three sites share the same accounts and marketplace database. Customer and Provider identities are separate, even when one person uses the same email for both. Admin is restricted to the configured owner. Give a customer only the Customer link. Anyone can browse and a signed-in customer can request an available service.
 
-1. Open **Admin** on the laptop in the browser profile where you keep test bookings. The start page checks the service and retries temporary 503 errors. When the private site opens, use the Google account approved for Admin. Until Google is enabled, the site instead asks for the approved email and the Admin website password from the private Render environment. Enter a 10-digit Indian mobile number to finish signing in.
-2. Keep the Admin window open. Under **Access**, wait for web pairing to be ready. Open **Provider** on your phone. Sign in with the approved account, using the Provider site's own password only if the fallback form is shown. Enter the mobile number. Provider connects to the one active Admin automatically. No pairing code is needed for the web clients.
-3. Choose **Access → Copy invite link** in Admin. Send the link privately to your consenting tester. The plain Customer website allows browsing. The private link enables booking. Use **Replace link** to revoke existing customer invitations and sign out testers.
-4. In Customer, choose a village with available providers, for example the optional Wanaparthy sample, then request House help. Check the scope in Provider, reply and accept. In Customer, confirm the quote. Compare the job on all three screens. Use invented test names and addresses. No funds move.
-5. Sign out of staff websites on shared devices. Keep the original browser profile and avoid clearing its storage. The active Admin device stores the pilot group, including its booking history. A different Admin profile starts a separate group.
+### 1. Start as the owner
 
-### If a service is unavailable
+1. Open Admin in a private browser profile you control. The launch page waits for the free server to wake. On a slow connection, let it retry before reloading.
+2. Enter the owner email and the private setup password. The first successful check reveals a new-password field. Enter the setup password again, choose a unique password of at least 12 characters and press **Save and sign in**. Store it in a password manager. The setup password stops working after the owner record is created. Six attempts can cause a five-minute wait.
+3. Open **Account settings → Sign-in & Sarvam settings** to manage the optional integrations in section 4. Keep the owner password private. There is no automated password reset in this pilot.
+4. Open a locality. Verify its name, mandal and PIN before enabling a service. Link only villages that can reasonably be reached. Review new coverage requests. A new locality must be opened before it can receive bookings.
+5. Confirm contact details and permission before listing a health centre or ASHA worker. ASHA contacts have a 90-day listing window and require customer sign-in. A health contact opens the device dialler. This feature does not provide diagnosis or book a clinical visit.
 
-- The two staff start links above are static pages. They wait for the private sites to wake before redirecting. If a 503 appears after a redirect, reopen the start link. The free service can pause or restart.
-- Keep exactly one Admin tab open, preferably on a laptop. If the connection is lost, open **Access → Reconnect**. The relay will also retry automatically. After a server restart or sign-in expiry you may need to sign in again. Keep the same browser profile.
-- If the Provider desk is still waiting, start Admin first. Check that both staff sites are using the same pilot configuration. The Provider service connects to one active web Admin. Old Android-only groups use their original direct connection.
-- Direct device networking is optional for the web booking flow. Audio calls still require working WebRTC and microphone permission. Mobile numbers are format-checked and held in the staff session, without SMS ownership verification. Keep all customer data synthetic.
+### 2. Publish the first offer
 
-### Which Android files to use
+1. Open Provider. With email registration enabled, select **New here? Create account**. Enter an email, a unique password of at least 10 characters and an Indian mobile number. For a Google-enabled site, enter the number before pressing the Google button.
+2. Open **My services → Become a provider**. Choose a skill such as House help. Set a base village, a price per unit, experience, travel area, start times and days off. Review the service rules and submit. Repeat for each skill.
+3. Check the pending application under Admin → **Provider checks**. Verify identity and work ability outside the app. Record approval only when satisfied. The listing then becomes eligible at its current rate. Check that the provider has enabled availability. For compost, add stock in bags.
+4. Admin can close the village, disable individual services, unlink a route or suspend a listing. Those changes restrict new work. Review already confirmed jobs separately.
+5. Ordinary providers select a base village or linked neighbours. Tractor, harvester, goods and tractor-trolley listings can also select places two approved links away. The provider can choose a smaller area. These rules use approved village connections. They do not estimate road distance.
 
-For the new sign-in flow use the **Web** APKs inside **three APKs/Web** or open the links in Chrome. These test-signed launchers use your default browser, request no device permissions, and can coexist with the standalone apps. The three standalone APKs and the matching local HTML in the ZIP are retained for compatibility. They still use direct networking and legacy pairing. Do not uninstall your original Admin or clear its data if you have a previous test group.
+### 3. Book and complete the work
 
-### What this release verifies
+1. Open Customer. Set the **service address** using a village, locality, PIN, current location or manual entry. Confirm the locality and landmark, even if ordering from a different city. Choose an area with an approved offer. For example, Wanaparthy works only when someone actually offers the selected service there.
+2. Choose a service, quantity, scope and available start time. For House help, include the floors and tasks. For compost, choose collection or an available tractor trip after shop pickup. Both portions must be available. They appear as separate work items.
+3. Review the total and address. If booking for another person, confirm their consent. Sign in or create an account to submit. You can review terms before agreeing. The booking service rechecks stock, time, price and coverage. If price or availability changed, select a valid option again.
+4. Provider opens **Requests** or the new-work panel under **My services**, reviews the job and accepts, proposes terms or declines. An enquiry becomes a quote, which Customer confirms. Use private messages for scope. Audio uses browser microphones and WebRTC. Both parties must be online. Phone numbers stay out of ordinary order messages.
+5. Provider records departure, starts near the scheduled time and marks completion. Customer inspects the work and confirms or raises an issue. Admin can review a dispute. Pay the provider directly after completion. Customer records payment and Provider acknowledges cash to generate a receipt. The customer can then rate the job.
 
-The browser test runs isolated HTTPS copies with direct connections blocked. It exercises a simulated Google callback, required mobile profiles, temporary 503s, automatic staff connection, a private customer link, quote confirmation, reload and logout. A separate verifier test uses locally signed identity fixtures. Live smoke checks use public pages and signed-out requests only. A successful test run does not establish a real Google, Sarvam or SMS authentication event.
+**Troubleshooting.** Active screens check for changes about every 3.5 seconds and on return to the app. While editing, a refresh prompt protects unfinished work. If an offer is missing, check approval, availability, the selected village and route, date, quantity, slot and stock. Saving a service alone does not approve it. If disconnected, reopen the launch links, wait for the server and check Bookings before retrying. Old local orders are not imported. The app starts without fictional orders or workers.
 
-The mobile and web interfaces support English, Telugu and Hindi. The staff welcome and account setup forms are currently in English. In-app voice can use device services. No paid Sarvam or telephony calls are part of the staff sign-in test.
+### 4. Connect Google and Sarvam
 
-## Owner deployment notes
+Both integrations are optional for email booking and were tested with **simulated** responses. Actual accounts, API access and credits require the owner. Do not share passwords or keys in a message or public repository.
 
-The shared HTTPS mailbox runs as part of the existing private Admin service. An authenticated Admin tab holds an outbound long poll. The server validates the host cookie, origin and length limits before it forwards any queued requests. The tab runs the existing access checks and booking state machine. A Provider session requests a connection over the private server-to-server route. Pending relay traffic stays in memory and is discarded on timeout. The browser's Admin store remains the source of truth. Use the test with a single trusted provider operator.
+**Google sign-in**
 
-### Google and staff access
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), select the correct project. Set the app branding, support contact and audience. For a limited testing audience add the intended Google accounts there.
+2. Create an OAuth client of type **Web application**. Add these two exact **Authorized JavaScript origins**, one per line, without paths or trailing slashes.
 
-1. Create a **Web application** OAuth client in [Google Auth Platform](https://console.cloud.google.com/auth/clients). Set up the consent screen for testing using the approved account. Use the official [Google setup guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
-2. Authorize these JavaScript origins exactly, without a trailing slash or path.
-
-   - `https://gramsetu-ai-admin-private.onrender.com`
-   - `https://gramsetu-ai-provider-private.onrender.com`
-
-3. Set `GOOGLE_CLIENT_ID` on both staff services in Render and redeploy them. The browser uses the Google Identity Services callback. No OAuth client secret or redirect URI is required for this implementation. Keep the customer static site separate.
-4. `GS_OPERATOR_EMAIL_SHA256` must match the SHA-256 of the approved lowercase email after trimming whitespace. It is configured independently for each role. The allowlist digest belongs in the private service settings. Keep the existing `GS_TEAM_SECRET` identical on both role services and the two `GS_OPERATOR_PASS` values separate. Never publish these settings. The website password fallback is disabled when the Google client is configured.
-5. Sign in once on each private origin. Verify that the approved Google account reaches the mobile form, an unapproved account cannot open the desk, and a valid staff profile is needed before orders appear. The staff session lasts up to 12 hours or until a service restart.
-
-The verifier fetches Google's signing keys, checks signature, issuer, audience, time limits, a one-time nonce, verified Google-managed email and the role allowlist. The mobile number is required contact information. It is never used by itself to authorise an operator.
-
-### Reproduce the tests
-
-Use Node 24, OpenSSL, unzip and Chrome. From the repository or extracted ZIP root run the following commands.
-
-```bash
-node web-test/private/check.cjs
-node web-test/build-web.cjs --check
-mkdir -p qa
-unzip -p 'three APKs/GramSetu-Role-Kit.zip' package.json > qa/package.json
-unzip -p 'three APKs/GramSetu-Role-Kit.zip' package-lock.json > qa/package-lock.json
-npm ci --ignore-scripts --prefix qa
-NODE_PATH="$PWD/qa/node_modules" node web-test/verify.cjs
-node web-test/published.cjs
-(cd 'three APKs' && sha256sum -c SHA256SUMS.txt)
-(cd 'three APKs/Web' && sha256sum -c SHA256SUMS.txt)
+```text
+https://gramsetu-ai-customer-pilot.onrender.com
+https://gramsetu-ai-provider-private.onrender.com
 ```
 
-The browser tests use Chrome at `/usr/bin/google-chrome`. The build script reconstructs the web interfaces from the signed kit plus the web transport and Access screen. The static deploy publishes only the customer UI and the two readiness pages. Do not serve the ZIP folder as a public website. Each staff deployment uses the private gateway in `web-test/private/operator.cjs` with its own role. The only URLs that accept real staff credentials are the private staff origins.
+3. Copy the public client ID ending in `.apps.googleusercontent.com` into Admin → **Account settings → Sign-in & Sarvam settings → Google OAuth · Web client ID**. Save. Never enter a client secret. Admin continues using the owner password.
+4. Reopen Customer and Provider. Enter a mobile number and use the Google button. Verify both accounts independently. New registrations use Google once configured. People with an earlier email account can choose **Use an existing password**. A Google identity stays separate from an earlier email account with the same address. Use the original method to retrieve previous bookings.
+5. Mobile numbers are format-checked. Email/password accounts do not establish mailbox ownership. Google sign-in verifies the Google identity. No SMS verification is performed.
+
+**Sarvam AI**
+
+1. On the same Admin page, configure a key from your private [Sarvam dashboard](https://dashboard.sarvam.ai/) only if you intend to consume credits. Select a shared daily request limit, acknowledge possible charges and save. The default is 12 attempts across the marketplace per Indian calendar day. One voice interaction can use several requests. This is a call count, not a rupee cap.
+2. Sign in as Customer. With consent, say a task in Telugu, Hindi or English. Speech recognition uses Saaras v4. The service matcher and work brief use Sarvam 105B. The read-aloud option uses Bulbul v3. Review suggestions and prices before sending. No AI output authorizes a booking or a payment.
+3. In **Learn & jobs**, choose a path such as SSC, UPSC, banking, railways or school. Review official links and practice resources. The server looks for notices on selected source pages. If a page is unavailable, follow the official link directly. A retrieved title does not establish that applications are still open.
+4. Keep names, numbers, addresses, health details, OTPs and banking details out of speech and prompts. Disconnect Sarvam from Admin to remove the saved key. With AI off, use typed search, built-in help and available device voice features. There is no outbound automated phone agent.
+
+### 5. What is included and how to verify it
+
+The ZIP contains three test-signed APKs, the current web source and built assets, Render blueprint, checks and the snapshot script. APKs open the web apps in a browser or Custom Tab. Internet and an installed browser are required. These are pilot packages. A new build signed with a different certificate cannot replace an existing installation in place. Preserve any old offline records before removing an older app. Use a retained private signing key for store releases.
+
+Use Node 24 from the extracted directory. Run the following checks in a clean development shell without deployment credentials. No third-party accounts are required.
+
+```bash
+(cd "three APKs" && sha256sum -c SHA256SUMS.txt)
+node web-test/build-web.cjs --check
+node web-test/private/check.cjs
+npm install --prefix qa-tools --ignore-scripts --no-audit --no-fund playwright@1.56.1
+NODE_PATH="$PWD/qa-tools/node_modules" node web-test/verify.cjs
+NODE_PATH="$PWD/qa-tools/node_modules" node web-test/google-ui.cjs
+node web-test/published.cjs
+```
+
+The browser checks use Linux Chrome at `/usr/bin/google-chrome` and OpenSSL for temporary loopback HTTPS. The last check contacts the public sites while signed out. Only the isolated checks create accounts and bookings. A mobile browser viewport is a layout check. It cannot establish physical-device audio quality or user satisfaction.
+
+**How the system is built**
+
+1. `web-test/src/core.js` defines the service catalogue, village graph, schedule checks, quantities, payment stages and role-filtered views. `src/app.js`, `portal.js` and `src/orders.js` render the three journeys.
+2. `web-test/build-web.cjs` assembles each role page. Customer includes the local postal data and map tools. After modifying browser sources run `node web-test/build-web.cjs` and commit the generated HTML with the source.
+3. Customer is served statically. The Provider service serves the separate provider interface. The Admin service hosts the owner UI and the shared API. `private/operator.cjs` limits allowed browser origins. `private/auth.cjs` and `private/google.cjs` issue role-scoped sessions. The session cookie for Admin is HTTP-only. The other roles keep their session identifiers in browser session storage.
+4. `private/market.cjs` checks the authenticated role and command. `private/store.cjs` stores accounts, sessions, encrypted integration settings, quota counters and a versioned marketplace record in PostgreSQL. Concurrent changes recheck the revision. Recent repeated commands reuse their result. In-memory SQLite is for automated checks.
+5. `connect.js` fetches changed views. An Admin browser has no relay duties. `private/assistant.cjs` mediates external model calls. Voice call signalling is transient. Browser-to-browser audio can fail on restrictive networks without a TURN relay. Messages remain an alternative.
+6. `web-launchers/build.sh` rebuilds Android launchers with Android SDK 35, build tools, Java, OpenSSL, zip and an SVG renderer. It uses temporary signing material. Run the build on a private development machine and check signatures with `apksigner verify`.
+7. The existing Render services deploy manually. Deploy the shared API before changing clients, using the same tested commit. Preserve environment settings. The blueprint describes the existing Admin database connection. Do not create a duplicate service by applying it as a new stack. Run the signed-out check against the exact client release.
+
+### 6. Database deadline and recovery
+
+The Singapore free database expires **28 January 2027 at 1:30 am IST**. Move to an approved durable database **by 27 January**. No paid upgrade is configured. Free instances can sleep, and an archive of source code contains no live records. Keep private backups on a suitable schedule before gathering real personal data.
+
+1. Use PostgreSQL **16** client tools matching the database, on a trusted Linux machine with an encrypted private drive. Obtain host, database and user from the private Render dashboard. For external access temporarily allow only your own public IP as a single address, then remove it immediately after the export. The database starts with external access closed. Never allow all addresses.
+2. Set `PGHOST`, `PGUSER`, `PGDATABASE` and `PGPORT` for that server in your local shell. Enter the database password at the PostgreSQL prompt. The script enforces TLS hostname checks on external hosts. If required set `PGSSLROOTCERT` to a trusted CA bundle.
+3. Pause new work during the final move. Export to an absolute, new path outside this repository on encrypted storage. Treat the dump as sensitive customer data. The archive format itself is unencrypted.
+4. Select an **empty** replacement database in the environment. Run the restore with the same trusted dump. The restore reports the marketplace revision, account count and session count. Expect zero restored sessions.
+
+```bash
+bash ops/snapshot.sh export /private-volume/gramsetu-20270127.dump
+# Change the PostgreSQL environment to point to the empty replacement first.
+bash ops/snapshot.sh restore /private-volume/gramsetu-20270127.dump
+```
+
+5. Check counts, owner login, one consented booking and role visibility before reopening. Preserve the existing private settings encryption key `GS_TEAM_SECRET` separately. Change the Admin database binding and matching blueprint under owner control. Never commit a database URL. Verify the new target before retiring the old one. A lost encryption key prevents reading saved integrations.
+
+### 7. Operational scope
+
+Start with a small area and verified providers. Track availability, unfilled requests, completed work, disputes and actual repeat use before expanding. Rates are set by providers. The system records a per-service cash settlement. It does not collect subscriptions, run payroll or process UPI.
+
+For a broader release, establish account recovery and verified contact ownership, staff multi-factor protection, privacy and deletion processes, reliable database backups, call relay coverage, monitoring, payment reconciliation and production Android signing. Split the single marketplace record into indexed tables before high-volume or multi-region use. No real-user results or authenticated model calls are claimed here.
+
+**References** · [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) · [Sarvam API](https://docs.sarvam.ai/) · [Render free services](https://render.com/docs/free) · [Render PostgreSQL backup](https://render.com/docs/postgresql-backups) · Postal suggestions from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)

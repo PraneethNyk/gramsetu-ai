@@ -1,43 +1,45 @@
 # GramSetu AI
 
-**Choose the village where the work needs to happen. Book for yourself or a family member. Pay once the work is complete.**
+**Book local work in English, తెలుగు or हिन्दी.** Select the village where someone needs help, agree on the scope with a provider and pay after the work is complete. The customer can book for a family member with their permission.
 
-## GramSetu pilot · Web access and Android
+## GramSetu 5 · Connected pilot
 
-| Open the website | Android browser launcher |
-| --- | --- |
-| [Admin](https://gramsetu-ai-customer-pilot.onrender.com/admin.html) | [GramSetu-Admin-Web.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/Web/GramSetu-Admin-Web.apk) |
-| [Provider](https://gramsetu-ai-customer-pilot.onrender.com/provider.html) | [GramSetu-Provider-Web.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/Web/GramSetu-Provider-Web.apk) |
-| [Customer](https://gramsetu-ai-customer-pilot.onrender.com/) | [GramSetu-Customer-Web.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/Web/GramSetu-Customer-Web.apk) |
+| Role | Open in browser | Android 8+ |
+| --- | --- | --- |
+| Customer | [Find a service](https://gramsetu-ai-customer-pilot.onrender.com/) | [GramSetu-Customer.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Customer.apk) |
+| Provider | [Offer a service](https://gramsetu-ai-customer-pilot.onrender.com/provider.html) | [GramSetu-Provider.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Provider.apk) |
+| Admin | [Manage the area](https://gramsetu-ai-customer-pilot.onrender.com/admin.html) | [GramSetu-Admin.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Admin.apk) |
 
-[Full pilot ZIP, sources, tests and installers](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Browser and authentication tests](https://github.com/PraneethNyk/gramsetu-ai/actions/workflows/role-links.yml) · [Download verification](https://github.com/PraneethNyk/gramsetu-ai/actions/workflows/role-archive.yml)
+[All three APKs, source, checks and operating guide](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Checksums](https://github.com/PraneethNyk/gramsetu-ai/blob/main/three%20APKs/SHA256SUMS.txt)
 
-### Start a connected test
+All three apps use one marketplace. An Admin browser can be closed after setup. No invite link, access code or device pairing is required. The Android packages are test-signed online launchers that open the role sites through a browser. Earlier offline builds do not sync with this release.
 
-1. Open **Admin** on the laptop in the browser profile where you keep test bookings. The start page checks the service and retries temporary 503 errors. When the private site opens, use the Google account approved for Admin. Until Google is enabled, the site instead asks for the approved email and the Admin website password from the private Render environment. Enter a 10-digit Indian mobile number to finish signing in.
-2. Keep the Admin window open. Under **Access**, wait for web pairing to be ready. Open **Provider** on your phone. Sign in with the approved account, using the Provider site's own password only if the fallback form is shown. Enter the mobile number. Provider connects to the one active Admin automatically. No pairing code is needed for the web clients.
-3. Choose **Access → Copy invite link** in Admin. Send the link privately to your consenting tester. The plain Customer website allows browsing. The private link enables booking. Use **Replace link** to revoke existing customer invitations and sign out testers.
-4. In Customer, choose a village with available providers, for example the optional Wanaparthy sample, then request House help. Check the scope in Provider, reply and accept. In Customer, confirm the quote. Compare the job on all three screens. Use invented test names and addresses. No funds move.
-5. Sign out of staff websites on shared devices. Keep the original browser profile and avoid clearing its storage. The active Admin device stores the pilot group, including its booking history. A different Admin profile starts a separate group.
+### Make the first service bookable
 
-### If a service is unavailable
+1. **Admin** signs in with the private owner email and setup password. Set a new password of at least 12 characters at first sign-in. Check that the village and service are open.
+2. **Provider** creates an account with mobile number, opens **My services → Become a provider**, chooses a skill, sets a price, selects villages and hours and applies. Shop listings also need stock.
+3. **Admin** independently checks identity and skill, then approves under **Provider checks**. A pending application remains private.
+4. **Customer** selects the same area, chooses a matching time, reviews the price and signs in to book. The provider can discuss conditions and quote. Changes require customer agreement. Use **Requests** and **Bookings** to follow the work.
 
-- The two staff start links above are static pages. They wait for the private sites to wake before redirecting. If a 503 appears after a redirect, reopen the start link. The free service can pause or restart.
-- Keep exactly one Admin tab open, preferably on a laptop. If the connection is lost, open **Access → Reconnect**. The relay will also retry automatically. After a server restart or sign-in expiry you may need to sign in again. Keep the same browser profile.
-- If the Provider desk is still waiting, start Admin first. Check that both staff sites are using the same pilot configuration. The Provider service connects to one active web Admin. Old Android-only groups use their original direct connection.
-- Direct device networking is optional for the web booking flow. Audio calls still require working WebRTC and microphone permission. Mobile numbers are format-checked and held in the staff session, without SMS ownership verification. Keep all customer data synthetic.
+A new database contains service definitions and eight initial localities, with no invented providers or bookings. Searching another area is supported. Availability depends on the actual provider roster and the Admin's coverage settings.
 
-### Which Android files to use
+### What runs today
 
-For the new sign-in flow use the **Web** APKs inside **three APKs/Web** or open the links in Chrome. These test-signed launchers use your default browser, request no device permissions, and can coexist with the standalone apps. The three standalone APKs and the matching local HTML in the ZIP are retained for compatibility. They still use direct networking and legacy pairing. Do not uninstall your original Admin or clear its data if you have a previous test group.
+- 38 bookable service types across farm work, home help, repairs, construction, tailoring, tuition, solar, compost and transport. A bulk compost request can reserve tractor transport with the order.
+- Private job messages, in-browser audio where connectivity permits and cash receipts after completion. Health contacts require local verification. Learning and job guides link to official resources.
+- Separate Customer and Provider accounts. Email and password registration with an Indian mobile number works while Google is unconfigured. Phone and email entry do not prove identity. The owner can enable Google Identity Services and optional Sarvam assistance under **Account settings → Sign-in & Sarvam settings**.
+- PostgreSQL stores accounts, approvals and bookings. The free database expires **28 January 2027 at 1:30 am IST**. Complete an export and migration by 27 January. Free web services can take a minute to wake.
 
-### What this release verifies
+### Technical and business notes
 
-The browser test runs isolated HTTPS copies with direct connections blocked. It exercises a simulated Google callback, required mobile profiles, temporary 503s, automatic staff connection, a private customer link, quote confirmation, reload and logout. A separate verifier test uses locally signed identity fixtures. Live smoke checks use public pages and signed-out requests only. A successful test run does not establish a real Google, Sarvam or SMS authentication event.
+[Operating guide, setup and recovery](three%20APKs/README.md) · [Marketplace rules](web-test/src/core.js) · [Shared API](web-test/private/market.cjs) · [Sarvam integration](web-test/private/assistant.cjs) · [Test runs](https://github.com/PraneethNyk/gramsetu-ai/actions)
 
-The mobile and web interfaces support English, Telugu and Hindi. The staff welcome and account setup forms are currently in English. In-app voice can use device services. No paid Sarvam or telephony calls are part of the staff sign-in test.
+The pilot records payment directly between customer and provider. There is no subscription, payroll, card collection or automatic payout. Before expanding coverage, review support capacity, provider vetting, identity recovery, consent, data retention, signing keys and long-term hosting. No third-party AI calls or real-user research are implied by the automated tests.
 
-[Owner setup and step-by-step test instructions](three%20APKs/README.md)
+<details>
+<summary>Historical hackathon work and archived single-device builds</summary>
+
+The sections below document older versions. Use the links above for current downloads, access rules, synchronization and deployment.
 
 ## Earlier single-device version · GramSetu 3.0
 
@@ -187,3 +189,5 @@ The [GitHub workflow](.github/workflows/checkpoint.yml) uses a repository secret
 The Python service is a loopback-only prototype. A browser session cookie separates local requests, with no production login, provider authentication or real identity verification. Dates use Indian Standard Time. The same session can review up to 20 recent requests. Starting fresh recording sessions does not change your local database.
 
 The next field trial should start with one village and one service. Ask a consenting adult who has never seen the product to try it without coaching. Afterwards, ask which operator would arrive, when and for how much. Observe the response before drawing any conclusion about usability. Real operations require provider onboarding, availability checks, safeguarded accounts and a staffed process for unresolved jobs. See the [pilot plan and technical walkthrough](GramSetu-Guide.pdf).
+
+</details>

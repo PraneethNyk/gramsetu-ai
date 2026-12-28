@@ -1,4 +1,4 @@
-name: Check downloadable GramSetu archive
+name: Verify connected GramSetu download
 on:
   push:
     branches: [main]
@@ -9,24 +9,39 @@ permissions:
 jobs:
   integrity:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
-      - name: Verify the download ZIP, APKs, source and exact UI assets
+      - name: Fetch exact release
         run: |
-          git clone --single-branch --branch main --depth=6 "https://github.com/$GITHUB_REPOSITORY.git" .
+          git clone --single-branch --branch main --depth=8 "https://github.com/$GITHUB_REPOSITORY.git" .
           git checkout --detach "$GITHUB_SHA"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify archive contents, signatures, launcher targets and checksums
+        run: |
+          set -euo pipefail
           p="$RUNNER_TEMP/bundle"
           unzip -tq 'three APKs/GramSetu-Full-Pilot.zip'
           unzip -q 'three APKs/GramSetu-Full-Pilot.zip' -d "$p"
-          (cd "$p/three APKs" && sha256sum -c SHA256SUMS.txt && unzip -tq GramSetu-Role-Kit.zip)
-          (cd "$p/three APKs/Web" && sha256sum -c SHA256SUMS.txt)
+          cmp 'three APKs/GramSetu-Role-Kit.zip' 'three APKs/GramSetu-Full-Pilot.zip'
+          (cd "$p/three APKs" && sha256sum -c SHA256SUMS.txt)
+          (cd "three APKs/Web" && sha256sum -c SHA256SUMS.txt)
+          cmp "$p/START-HERE.md" "three APKs/README.md"
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           for role in Customer Provider Admin; do
-            cmp "$p/three APKs/GramSetu-$role.apk" "three APKs/GramSetu-$role.apk"
-            cmp "$p/three APKs/Web/GramSetu-$role-Web.apk" "three APKs/Web/GramSetu-$role-Web.apk"
-            cmp <(unzip -p "$p/three APKs/GramSetu-Role-Kit.zip" "dist/${role,,}.html") <(unzip -p "$p/three APKs/GramSetu-$role.apk" assets/index.html)
-            cmp "web-test/${role,,}.html" "$p/web-test/${role,,}.html"
-            echo "PASS $role standalone and web release files verified"
+            apk="three APKs/GramSetu-$role.apk"
+            cmp "$p/$apk" "$apk"
+            cmp "$apk" "three APKs/Web/GramSetu-$role-Web.apk"
+            "$bt/apksigner" verify "$p/$apk"
+            url="https://gramsetu-ai-customer-pilot.onrender.com/"
+            if [ "$role" != "Customer" ]; then url+="${role,,}.html"; fi
+            unzip -p "$p/$apk" assets/index.html | grep -F "href=\"$url\""
+            echo "PASS $role signed installer and exact web target"
           done
           diff -rq web-test "$p/web-test"
+          diff -rq web-launchers "$p/web-launchers"
+          diff -rq ops "$p/ops"
           node "$p/web-test/build-web.cjs" --check
           node "$p/web-test/private/check.cjs"
+          echo "PASS archive matches source and contains working tests"
