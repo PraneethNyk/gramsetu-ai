@@ -1,0 +1,26 @@
+name: Check downloadable GramSetu archive
+on:
+  push:
+    branches: [main]
+    paths: ['three APKs/GramSetu-Full-Pilot.zip', '.github/workflows/role-archive.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify the download ZIP, APKs, source and exact UI assets
+        run: |
+          git clone --single-branch --branch main --depth=6 "https://github.com/$GITHUB_REPOSITORY.git" .
+          git checkout --detach "$GITHUB_SHA"
+          p="$RUNNER_TEMP/bundle"
+          unzip -tq 'three APKs/GramSetu-Full-Pilot.zip'
+          unzip -q 'three APKs/GramSetu-Full-Pilot.zip' -d "$p"
+          (cd "$p" && sha256sum -c SHA256SUMS.txt && unzip -tq GramSetu-Role-Kit.zip)
+          for role in Customer Provider Admin; do
+            cmp "$p/GramSetu-$role.apk" "three APKs/GramSetu-$role.apk"
+            cmp "web-test/${role,,}.html" <(unzip -p "$p/GramSetu-$role.apk" assets/index.html)
+            echo "PASS $role APK and Web build match"
+          done

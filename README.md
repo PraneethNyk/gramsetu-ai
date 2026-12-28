@@ -2,7 +2,23 @@
 
 **Choose the village where the work needs to happen. Book for yourself or a family member. Pay once the work is complete.**
 
-## GramSetu 3.0 • Android and web pilot
+## Three-app test release
+
+[**Download all three APKs, source and tests**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Start here](three%20APKs/README.md) · [Signature and booking tests](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52326384630) · [Android 11 emulator](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52326866836)
+
+| Role | Android installer | Web client |
+| --- | --- | --- |
+| Customer | [GramSetu-Customer.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Customer.apk) | [Open the public customer test](https://raw.githack.com/PraneethNyk/gramsetu-ai/main/web-test/customer.html) |
+| Provider | [GramSetu-Provider.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Provider.apk) | [Download provider.html](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/web-test/provider.html) |
+| Admin | [GramSetu-Admin.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Admin.apk) | [Download admin.html](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/web-test/admin.html) |
+
+Open the Admin app on your laptop or phone and leave it connected. Open **Access**. Give the tester only the Customer link and customer invite. Pair the separate Provider app using the one-use provider code. To use an operator web file, save it locally and open it in Chrome. If your browser displays source code, extract the files from the [web kit](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Role-Kit.zip) and open the matching page in `dist`.
+
+The downloadable pilot runs on a single owner's Admin device. Operator software can be downloaded publicly. Your test data and the codes for your active test stay under your control. A second Admin installation starts a separate workspace. The public customer page uses a third-party preview CDN. Use a private browser window, sample details and a disposable invite. Keep provider and admin codes out of the customer page.
+
+There are 38 catalogue entries across farm work, home help, construction, repairs, solar, fertilizer and local skills. A separate guidance section covers study and jobs. Test-only rates and receipts apply. No real funds are transferred. In-app calls and guidance work independently of the optional server-side Sarvam configuration.
+
+## Earlier single-device version · GramSetu 3.0
 
 [**Download Android APK**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/GramSetu-3.apk) · [**Complete kit with source and tests**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/GramSetu-3-Kit.zip) · [**Download web app**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/GramSetu-3.html) · [**Launch guide**](GramSetu-Launch-Guide.pdf)
 
