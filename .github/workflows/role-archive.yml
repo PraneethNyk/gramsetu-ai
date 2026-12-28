@@ -18,11 +18,15 @@ jobs:
           p="$RUNNER_TEMP/bundle"
           unzip -tq 'three APKs/GramSetu-Full-Pilot.zip'
           unzip -q 'three APKs/GramSetu-Full-Pilot.zip' -d "$p"
-          (cd "$p" && sha256sum -c SHA256SUMS.txt && unzip -tq GramSetu-Role-Kit.zip)
+          (cd "$p/three APKs" && sha256sum -c SHA256SUMS.txt && unzip -tq GramSetu-Role-Kit.zip)
+          (cd "$p/three APKs/Web" && sha256sum -c SHA256SUMS.txt)
           for role in Customer Provider Admin; do
-            cmp "$p/GramSetu-$role.apk" "three APKs/GramSetu-$role.apk"
-            cmp "web-test/${role,,}.html" <(unzip -p "$p/GramSetu-$role.apk" assets/index.html)
-            cmp "web-test/${role,,}.html" "$p/${role,,}.html"
-            echo "PASS $role APK and Web build match"
+            cmp "$p/three APKs/GramSetu-$role.apk" "three APKs/GramSetu-$role.apk"
+            cmp "$p/three APKs/Web/GramSetu-$role-Web.apk" "three APKs/Web/GramSetu-$role-Web.apk"
+            cmp <(unzip -p "$p/three APKs/GramSetu-Role-Kit.zip" "dist/${role,,}.html") <(unzip -p "$p/three APKs/GramSetu-$role.apk" assets/index.html)
+            cmp "web-test/${role,,}.html" "$p/web-test/${role,,}.html"
+            echo "PASS $role standalone and web release files verified"
           done
-          node "$p/web-private/check.cjs"
+          diff -rq web-test "$p/web-test"
+          node "$p/web-test/build-web.cjs" --check
+          node "$p/web-test/private/check.cjs"

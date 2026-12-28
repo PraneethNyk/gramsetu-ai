@@ -1,51 +1,73 @@
-### Three-app test release
+# GramSetu AI · Pilot handoff
 
-[**Download all three APKs, source and tests**](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Start here](README.md) · [Signature and booking tests](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52326384630) · [Android 11 emulator](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52326866836)
+## GramSetu pilot · Web access and Android
 
-| Role | Android installer | Web client |
-| --- | --- | --- |
-| Customer | [GramSetu-Customer.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Customer.apk) | [Open the public customer test](https://gramsetu-ai-customer-pilot.onrender.com) |
-| Provider | [GramSetu-Provider.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Provider.apk) | [Private Provider](https://gramsetu-ai-provider-private.onrender.com) |
-| Admin | [GramSetu-Admin.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Admin.apk) | [Private Admin](https://gramsetu-ai-admin-private.onrender.com) |
+| Open the website | Android browser launcher |
+| --- | --- |
+| [Admin](https://gramsetu-ai-customer-pilot.onrender.com/admin.html) | [GramSetu-Admin-Web.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/Web/GramSetu-Admin-Web.apk) |
+| [Provider](https://gramsetu-ai-customer-pilot.onrender.com/provider.html) | [GramSetu-Provider-Web.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/Web/GramSetu-Provider-Web.apk) |
+| [Customer](https://gramsetu-ai-customer-pilot.onrender.com/) | [GramSetu-Customer-Web.apk](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/Web/GramSetu-Customer-Web.apk) |
 
-### Get the three apps talking
+[Full pilot ZIP, sources, tests and installers](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Browser and authentication tests](https://github.com/PraneethNyk/gramsetu-ai/actions/workflows/role-links.yml) · [Download verification](https://github.com/PraneethNyk/gramsetu-ai/actions/workflows/role-archive.yml)
 
-1. On a laptop, open **Private Admin**. In the owner's Render dashboard, select the corresponding service and open **Environment**. Copy the value of `GS_OPERATOR_PASS` into that site's sign-in form. Each staff site has a different pass. Keep both private. Alternatively, open the local `dist/admin.html` from the [web kit](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Role-Kit.zip) or use the Admin APK. Only one Admin instance should host the test.
-2. Leave Admin open, connected and in the foreground. Open **Access**. Choose **New one-use code** and use it within five minutes in the Provider APK. For the Provider website, first sign in with the Provider site's own private pass. A provider session lasts 12 hours. A new staff website login can be necessary after a server restart.
-3. Give the tester only the public customer link or the Customer APK and the **customer invite** from Admin. The tester can browse without a code. Invite access unlocks booking. For a separate guided demo, the optional sample address in Wanaparthy has test inventory.
-4. Use the same Admin device, browser profile and origin for the whole session. Each separate Admin installation or profile has its own private test group. Keep the host active. If it is closed, the clients disconnect. Reopening the same profile restores its saved state. The prices and crews are illustrative. No money is transferred.
+### Start a connected test
 
-**What runs where.** GitHub stores the release and tests. Render delivers the customer interface and protects both operator web pages with a server-side access check. The Admin browser or phone holds the shared test data. The six clients can mix web and Android in the same test group. They communicate through direct WebRTC connections and public PeerJS signalling. Restricted networks can block direct connections. Use synthetic data only.
+1. Open **Admin** on the laptop in the browser profile where you keep test bookings. The start page checks the service and retries temporary 503 errors. When the private site opens, use the Google account approved for Admin. Until Google is enabled, the site instead asks for the approved email and the Admin website password from the private Render environment. Enter a 10-digit Indian mobile number to finish signing in.
+2. Keep the Admin window open. Under **Access**, wait for web pairing to be ready. Open **Provider** on your phone. Sign in with the approved account, using the Provider site's own password only if the fallback form is shown. Enter the mobile number. Provider connects to the one active Admin automatically. No pairing code is needed for the web clients.
+3. Choose **Access → Copy invite link** in Admin. Send the link privately to your consenting tester. The plain Customer website allows browsing. The private link enables booking. Use **Replace link** to revoke existing customer invitations and sign out testers.
+4. In Customer, choose a village with available providers, for example the optional Wanaparthy sample, then request House help. Check the scope in Provider, reply and accept. In Customer, confirm the quote. Compare the job on all three screens. Use invented test names and addresses. No funds move.
+5. Sign out of staff websites on shared devices. Keep the original browser profile and avoid clearing its storage. The active Admin device stores the pilot group, including its booking history. A different Admin profile starts a separate group.
 
-**Voice and guidance.** The in-app audio channel uses WebRTC. Device speech and built-in job guidance are available without a model credential. The Node server in the source kit has separate, optional Sarvam integrations. Authenticated model explanations and automated outbound calls are disabled in this release.
+### If a service is unavailable
 
-[Read the test steps](README.md) · [Review the cross-device test](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52328284088) · [Source](../role-pilot)
+- The two staff start links above are static pages. They wait for the private sites to wake before redirecting. If a 503 appears after a redirect, reopen the start link. The free service can pause or restart.
+- Keep exactly one Admin tab open, preferably on a laptop. If the connection is lost, open **Access → Reconnect**. The relay will also retry automatically. After a server restart or sign-in expiry you may need to sign in again. Keep the same browser profile.
+- If the Provider desk is still waiting, start Admin first. Check that both staff sites are using the same pilot configuration. The Provider service connects to one active web Admin. Old Android-only groups use their original direct connection.
+- Direct device networking is optional for the web booking flow. Audio calls still require working WebRTC and microphone permission. Mobile numbers are format-checked and held in the staff session, without SMS ownership verification. Keep all customer data synthetic.
 
-# GramSetu AI · Getting the pilot running
+### Which Android files to use
 
-## Start here
+For the new sign-in flow use the **Web** APKs inside **three APKs/Web** or open the links in Chrome. These test-signed launchers use your default browser, request no device permissions, and can coexist with the standalone apps. The three standalone APKs and the matching local HTML in the ZIP are retained for compatibility. They still use direct networking and legacy pairing. Do not uninstall your original Admin or clear its data if you have a previous test group.
 
-Use one laptop or phone as the **Admin** for this test. Keep it online and in the foreground. Each new Admin installation creates a separate test group. Keep using the same one to see the same orders. A simple setup is Admin on a laptop, Provider on your phone and Customer on the tester’s phone.
+### What this release verifies
 
-1. Launch **GramSetu Admin** on your own device or open the local `admin.html` file in current Chrome. Wait for **Connected** and open **Access**. Keep the Admin browser tab open in a visible window during the test.
-2. Choose **New one-use code** in the Provider section. Enter that code in **GramSetu Provider** within five minutes. Its session lasts 12 hours. Keep the provider code private. One trusted operator handles all sample teams.
-3. Share only **GramSetu Customer** and the customer invite from **Access**. The tester can browse immediately and enter the invite at checkout. An invite opens a fresh customer session per device. Stay in that session to return to existing orders.
-4. The optional **Wanaparthy** sample has test inventory. You can select another location, request coverage and enable the village in Admin. Travel rules and availability determine whether a booking can go through.
-5. Get consent before filming. For an unassisted test, let the participant explore without explaining the steps below. Use invented names and landmarks. Do not call real health workers or emergency numbers for testing.
+The browser test runs isolated HTTPS copies with direct connections blocked. It exercises a simulated Google callback, required mobile profiles, temporary 503s, automatic staff connection, a private customer link, quote confirmation, reload and logout. A separate verifier test uses locally signed identity fixtures. Live smoke checks use public pages and signed-out requests only. A successful test run does not establish a real Google, Sarvam or SMS authentication event.
 
-## Scripted engineering check
+The mobile and web interfaces support English, Telugu and Hindi. The staff welcome and account setup forms are currently in English. In-app voice can use device services. No paid Sarvam or telephony calls are part of the staff sign-in test.
 
-- Choose **House help**, specify the floors, mopping and utensils, then ask about conditions before booking. Check that Provider sees the scope and cannot see the landmark yet.
-- Reply privately, revise the total and time, and return to Customer to approve. Try a private audio call with both screens open. No worker number is displayed. Calls use a direct connection which can disclose network addresses. If the connection fails, try a less restrictive network or send a message.
-- Progress through departure, start and finish in Provider. The customer checks the result and records a payment after approval. For cash, Provider acknowledges receipt. For an external reference, Admin matches the payment and records the provider payout. Verify the amount in the ledger. This pilot moves no funds.
-- Order 12 fertilizer bags and choose a later tractor slot. Two sample trips appear. Confirm both requests, then have the seller mark the goods ready before dispatch. The trip capacity is a pilot assumption.
-- In Provider, open **My services** to apply, set coverage and availability. In Admin, approve the listing and verify that a customer sees it only in the allowed area.
-- Use **Learn & jobs** to read an application guide, follow the original notice, open the application portal and practise. Check eligibility, closing dates and corrections directly with the authority. When a website blocks retrieval the direct portal links remain usable.
+## Owner deployment notes
 
-## Limits and privacy
+The shared HTTPS mailbox runs as part of the existing private Admin service. An authenticated Admin tab holds an outbound long poll. The server validates the host cookie, origin and length limits before it forwards any queued requests. The tab runs the existing access checks and booking state machine. A Provider session requests a connection over the private server-to-server route. Pending relay traffic stays in memory and is discarded on timeout. The browser's Admin store remains the source of truth. Use the test with a single trusted provider operator.
 
-The downloadable clients sync with the active Admin device through WebRTC. They use a public PeerJS signalling service and a STUN server to establish the connection. Some firewalls and mobile networks prevent this. The test has no guaranteed relay. Host data is in the local Admin profile. Closing the host disconnects the clients, and clearing its data loses the pilot group. Use sample data only.
+### Google and staff access
 
-The separate server package offers an online HTTP mode with its own store and sessions. Keep hosted clients in one hosted test, and standalone clients in one device-hosted test. The standalone clients have built-in guidance, device speech and private audio. Server-side Sarvam chat and outbound calls require their own authenticated setup and permissions. A local summary is not a Sarvam response.
+1. Create a **Web application** OAuth client in [Google Auth Platform](https://console.cloud.google.com/auth/clients). Set up the consent screen for testing using the approved account. Use the official [Google setup guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+2. Authorize these JavaScript origins exactly, without a trailing slash or path.
 
-Android 8 or newer and a recent Android System WebView are required. The APKs are test-signed and have separate package identifiers. A future test build might require uninstalling a previous build signed with a different test key. Uninstalling clears that app’s local session and can remove Admin data. Check the SHA-256 file before installing.
+   - `https://gramsetu-ai-admin-private.onrender.com`
+   - `https://gramsetu-ai-provider-private.onrender.com`
+
+3. Set `GOOGLE_CLIENT_ID` on both staff services in Render and redeploy them. The browser uses the Google Identity Services callback. No OAuth client secret or redirect URI is required for this implementation. Keep the customer static site separate.
+4. `GS_OPERATOR_EMAIL_SHA256` must match the SHA-256 of the approved lowercase email after trimming whitespace. It is configured independently for each role. The allowlist digest belongs in the private service settings. Keep the existing `GS_TEAM_SECRET` identical on both role services and the two `GS_OPERATOR_PASS` values separate. Never publish these settings. The website password fallback is disabled when the Google client is configured.
+5. Sign in once on each private origin. Verify that the approved Google account reaches the mobile form, an unapproved account cannot open the desk, and a valid staff profile is needed before orders appear. The staff session lasts up to 12 hours or until a service restart.
+
+The verifier fetches Google's signing keys, checks signature, issuer, audience, time limits, a one-time nonce, verified Google-managed email and the role allowlist. The mobile number is required contact information. It is never used by itself to authorise an operator.
+
+### Reproduce the tests
+
+Use Node 24, OpenSSL, unzip and Chrome. From the repository or extracted ZIP root run the following commands.
+
+```bash
+node web-test/private/check.cjs
+node web-test/build-web.cjs --check
+mkdir -p qa
+unzip -p 'three APKs/GramSetu-Role-Kit.zip' package.json > qa/package.json
+unzip -p 'three APKs/GramSetu-Role-Kit.zip' package-lock.json > qa/package-lock.json
+npm ci --ignore-scripts --prefix qa
+NODE_PATH="$PWD/qa/node_modules" node web-test/verify.cjs
+node web-test/published.cjs
+(cd 'three APKs' && sha256sum -c SHA256SUMS.txt)
+(cd 'three APKs/Web' && sha256sum -c SHA256SUMS.txt)
+```
+
+The browser tests use Chrome at `/usr/bin/google-chrome`. The build script reconstructs the web interfaces from the signed kit plus the web transport and Access screen. The static deploy publishes only the customer UI and the two readiness pages. Do not serve the ZIP folder as a public website. Each staff deployment uses the private gateway in `web-test/private/operator.cjs` with its own role. The only URLs that accept real staff credentials are the private staff origins.
