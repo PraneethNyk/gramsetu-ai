@@ -24,7 +24,17 @@ async function fixture({client,identity}={}){
  const pass=randomBytes(24).toString('hex'),replacement=randomBytes(24).toString('hex')
  const email='owner@example.invalid'
  const env={GOOGLE_CLIENT_ID:client,GS_OPERATOR_EMAIL_SHA256:hash(email),GS_ADMIN_PASSWORD_HASH:await passwordHash(pass),GS_TEAM_SECRET:randomBytes(32).toString('hex')}
- const store=await openStore({dbfile:':memory:'})
+ let store,cleanup=async()=>{}
+ if(process.env.PGQA){
+  const cfg=new URL(process.env.PGQA)
+  assert(!process.env.RENDER&&['127.0.0.1','localhost'].includes(cfg.hostname))
+  const schema='browser_'+randomBytes(10).toString('hex')
+  const pool=new(require('pg').Pool)({connectionString:cfg.href})
+  await pool.query('CREATE SCHEMA '+schema)
+  cfg.searchParams.set('options','-c search_path='+schema)
+  store=await openStore({url:cfg.href,secret:env.GS_TEAM_SECRET})
+  cleanup=async()=>{await pool.query('DROP SCHEMA '+schema+' CASCADE');await pool.end()}
+ }else store=await openStore({dbfile:':memory:',secret:env.GS_TEAM_SECRET})
  const start=async(role,handler)=>{
   const srv=https.createServer(cert,handler)
   servers.push(srv)
@@ -41,6 +51,6 @@ async function fixture({client,identity}={}){
    listener=(req,res)=>s.emit('request',req,res)
   }
  }
- return {origins,pass,email,replacement,async close(){for(const s of servers){s.close();s.closeAllConnections()}await store.close()}}
+ return {origins,pass,email,replacement,async close(){for(const s of servers){s.close();s.closeAllConnections()}await store.close();await cleanup()}}
 }
 module.exports={fixture,chromium}

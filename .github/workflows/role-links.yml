@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['web-test/**', 'ops/snapshot.sh', '.github/workflows/role-links.yml']
+    paths: ['web-test/**', 'ops/**', '.github/workflows/role-links.yml']
 permissions:
   contents: read
 jobs:
@@ -36,6 +36,8 @@ jobs:
         run: |
           node web-test/private/check.cjs
           node web-test/build-web.cjs --check
+          node ops/quality.cjs
+          NODE_PATH="$PWD/web-test/node_modules" PGQA="$GS_CI_STORE" node ops/verify.cjs
       - name: Round-trip a session-free snapshot of isolated PostgreSQL data
         env:
           PGUSER: postgres
@@ -53,15 +55,17 @@ jobs:
           bash ops/snapshot.sh export "$snapshot"
           createdb recovered
           PGDATABASE=recovered bash ops/snapshot.sh restore "$snapshot"
-          for q in 'select rev,body from gs_market' 'select id from gs_accounts order by id' 'select data from gs_settings'; do
+          for q in 'select rev,seq,catalog from gs_clock' 'select id,body from gs_jobs order by id' 'select id,body from gs_places order by id' 'select id,body from gs_listings order by id' 'select body from gs_replays order by actor,replay' 'select rev,body from gs_market' 'select id from gs_accounts order by id' 'select data from gs_settings'; do
             a=$(psql -XAqt -v ON_ERROR_STOP=1 -c "$q")
             b=$(PGDATABASE=recovered psql -XAqt -v ON_ERROR_STOP=1 -c "$q")
             test -n "$a" && test "$a" = "$b"
           done
-          test "$(PGDATABASE=recovered psql -XAqt -c 'select count(*) from gs_sessions')" = 0
+          test "$(PGDATABASE=recovered psql -XAqt -c 'select (select count(*) from gs_sessions)+(select count(*) from gs_challenges)+(select count(*) from gs_rooms)+(select count(*) from gs_limits)')" = 0
           echo "PASS isolated backup and restore without sessions"
           CHECK
       - name: Verify three browser roles, approval, availability and code-free orders
+        env:
+          PGQA: postgresql://postgres:isolated-runner@127.0.0.1:5432/qa
         run: NODE_PATH="$PWD/qa-tools/node_modules" node web-test/verify.cjs
       - name: Exercise simulated Google sign-in on both 360px clients
         run: NODE_PATH="$PWD/qa-tools/node_modules" node web-test/google-ui.cjs

@@ -30,7 +30,7 @@ const signOut=()=>btn('logout',t('Sign out|లాగ్ అవుట్|सा�
 let configPage=null
 function connectionPanel(){
  if(!configPage)return btn('loadSettings',t('Sign-in & Sarvam settings|సైన్ ఇన్ & సార్వమ్|साइन इन और सार्वम'),'primary full')
- const {client,enabled,cap}=configPage
+ const {client,enabled,cap,spend=[]}=configPage
  return box(h(t('Customer & Provider sign-in|లాగిన్|साइन इन'))+
  hint(t('Register both web addresses as JavaScript origins in Google Auth Platform.|రెండు వెబ్ చిరునామాలు Google లో నమోదు చేయండి.|दोनों वेब पते Google में दर्ज करें।'))+
  '<p class="origin">https://gramsetu-ai-customer-pilot.onrender.com<br>https://gramsetu-ai-provider-private.onrender.com</p>'+
@@ -38,6 +38,7 @@ function connectionPanel(){
  form('settings',input('oauthClient','Google OAuth · Web client ID',client,'autocomplete="off" maxlength="220" placeholder="…apps.googleusercontent.com"')+
  hint('Leave blank for email accounts. Never paste a client secret.')+h('Sarvam AI')+
  tag(enabled?t('Configured|నమోదైంది|सेट है'):t('Off|ఆఫ్|बंद'))+
+ hint('Today · estimated AI usage ₹'+(spend.reduce((a,r)=>a+Number(r.micros),0)/1e6).toFixed(3)+' · '+spend.reduce((a,r)=>a+Number(r.calls),0)+' responses')+
  input('modelKey','Sarvam API key','','type="password" maxlength="512" autocomplete="new-password" placeholder="Leave blank to keep current setting"')+
  input('dailyCap','Maximum requests per day · all users',cap,'type="number" min="1" max="80" required')+
  check('modelConsent','Enable use of my Sarvam credits. Usage may incur charges on my account.',false)+
@@ -56,11 +57,13 @@ function moreUI(){return title(T('more'))+placeButton()+(me.signedIn?box(h(t('Yo
 function nearServices(){
  const a=chosen()
  if(!a?.open)return ''
+ if(scopeLoaded&&scopeLoaded!==a.id)return box(t('Checking providers…|సేవాదారుల కోసం చూస్తున్నాం…|प्रदाता खोज रहे हैं…'),'coverage')
  const items=GS.catalogue.filter(s=>GS.enabled(d,a.id,s.id)&&d.listings.some(l=>l.service===s.id&&l.active&&l.areas.includes(a.id)&&GS.allowed(d,l).includes(a.id)&&GS.enabled(d,l.base,s.id)&&(l.stock==null||l.stock>0)))
- if(!items.length)return box(t('No approved services here yet. Explore categories or change location.|ఇక్కడ ఇంకా సేవాదారులు లేరు. వేరే ప్రాంతం చూడండి.|यहाँ अभी सेवाएँ उपलब्ध नहीं हैं। जगह बदलें या सेवाएँ देखें।'),'notice')
+ if(!items.length)return box('<b>'+label(a.id)+' · '+T('live')+'</b>'+hint(t('No approved services here yet. Explore categories or change location.|ఇక్కడ ఇంకా సేవాదారులు లేరు. వేరే ప్రాంతం చూడండి.|यहाँ अभी सेवाएँ उपलब्ध नहीं हैं। जगह बदलें या सेवाएँ देखें।')),'coverage')
  return h(t('Available in |ఇక్కడ అందుబాటులో • |यहाँ उपलब्ध • ')+e(t(a.name)))+box(catalogueList(items.slice(0,4))+(items.length>4?btn('group',T('all')+' ('+items.length+')','flat full','near'):'') ,'list')
 }
 function render(){
+ setTimeout(updateStream,0)
  document.documentElement.lang=langCodes[lang]
  const nav=customer?['home','jobs','guide','health','more']:provider?['work','listings','device']:['admin','ledger','device']
  let page=screen==='home'&&!active?'location':screen
@@ -75,7 +78,7 @@ function render(){
 function listingUI(){
  let list=d.listings.filter(l=>!editor.filter||l.service===editor.filter)
  const incoming=d.jobs.filter(j=>['requested','enquiry'].includes(j.state))
- return (incoming.length?box(h(t('New requests|కొత్త పనులు|नए अनुरोध'))+jobList(incoming),'notice'):'')+title(T('listings'))+btn('join','＋ '+T('apply'),'primary full')+select('listService',T('service'),[['',T('all')],...GS.catalogue.map(x=>[x.id,t(x.title)])],editor.filter)+list.map(l=>box(line('<b>'+sname(l.service)+'</b>',tag(state(l.status)))+e(l.name)+' · '+money(l.price)+' / '+unit(l.service)+hint(l.areas.map(label).join(', '))+(l.stock!=null?form('stock',input('stock'+l.id,t('Bags in stock|సంచులు|बोरियाँ'),l.stock,'type="number" min="0" max="5000" required'),T('save'),'stack',l.id):'')+line(btn('editRoster',t('Areas & hours|పరిధి, సమయం|क्षेत्र और समय'),'wide',l.id),l.status==='approved'?btn('pause',l.active?t('Pause|ఆపు|रोकें'):t('Resume|ప్రారంభించు|चालू करें'),'wide',l.id):''))).join('')
+ return (incoming.length?box(h(t('New requests|కొత్త పనులు|नए अनुरोध'))+jobList(incoming),'notice'):'')+title(T('listings'))+btn('join','＋ '+T('apply'),'primary full')+select('listService',T('service'),[['',T('all')],...GS.catalogue.map(x=>[x.id,t(x.title)])],editor.filter)+list.map(l=>box(line('<b>'+sname(l.service)+'</b>',tag(state(l.status)))+e(l.name)+' · '+money(l.price)+' / '+unit(l.service)+hint((l.radius!=null?l.radius+' km · ':'')+l.areas.map(label).join(', '))+(l.stock!=null?form('stock',input('stock'+l.id,t('Bags in stock|సంచులు|बोरियाँ'),l.stock,'type="number" min="0" max="5000" required'),T('save'),'stack',l.id):'')+line(btn('editRoster',t('Areas & hours|పరిధి, సమయం|क्षेत्र और समय'),'wide',l.id),l.status==='approved'?btn('pause',l.active?t('Pause|ఆపు|रोकें'):t('Resume|ప్రారంభించు|चालू करें'),'wide',l.id):''))).join('')
 }
 const earnings=()=>box(hint(t('Received after work|పని తర్వాత అందినది|काम के बाद प्राप्त'))+'<b class="num">'+money(d.jobs.reduce((n,j)=>n+(j.receipt?.amount||0),0))+'</b>')
 function workUI(){

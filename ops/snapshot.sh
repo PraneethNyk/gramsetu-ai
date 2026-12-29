@@ -21,13 +21,13 @@ case "$1" in
   if [[ -e "$file" ]]; then echo 'Use a new file name.' >&2; exit 1; fi
   tmp=$(mktemp "$(dirname "$file")/.snapshot.XXXXXXXX")
   trap 'rm -f "$tmp"' EXIT
-  pg_dump --format=custom --no-owner --no-acl --table="public.gs_*" --exclude-table-data=public.gs_sessions --file="$tmp"
+  pg_dump --format=custom --no-owner --no-acl --table="public.gs_*" --exclude-table-data=public.gs_sessions --exclude-table-data=public.gs_challenges --exclude-table-data=public.gs_rooms --exclude-table-data=public.gs_limits --file="$tmp"
   pg_restore --list "$tmp" > "$tmp.list"
   trap 'rm -f "$tmp" "$tmp.list"' EXIT
-  for table in accounts market settings usage; do
+  for table in accounts market settings usage clock jobs listings places events replays; do
     grep -q "TABLE DATA public gs_$table " "$tmp.list"
   done
-  if grep -q 'TABLE DATA public gs_sessions ' "$tmp.list"; then exit 1; fi
+  if grep -Eq 'TABLE DATA public gs_(sessions|challenges|rooms|limits) ' "$tmp.list"; then exit 1; fi
   ln "$tmp" "$file"
   echo 'Created a private snapshot without active sessions.'
   ;;
@@ -38,7 +38,7 @@ case "$1" in
     exit 1
   fi
   pg_restore --no-owner --no-acl --single-transaction --exit-on-error --dbname="$PGDATABASE" "$file"
-  psql -XAqt -v ON_ERROR_STOP=1 -c 'SELECT rev, (SELECT count(*) FROM gs_accounts), (SELECT count(*) FROM gs_sessions) FROM gs_market WHERE slot=1'
+  psql -XAqt -v ON_ERROR_STOP=1 -c 'SELECT rev, (SELECT count(*) FROM gs_accounts), (SELECT count(*) FROM gs_sessions) FROM gs_clock WHERE slot=1'
   ;;
  *) echo 'Expected export or restore.' >&2; exit 1 ;;
 esac

@@ -2,7 +2,12 @@ let recorder=null
 async function askAI(op,data){
  const ok=confirm(t('Share this request with Sarvam AI? Leave out private information. Nothing will be booked or sent to a provider automatically.|సార్వమ్ AIకి అభ్యర్థన పంపాలా? వ్యక్తిగత వివరాలు ఇవ్వవద్దు. బుకింగ్ ఆటోమేటిక్ కాదు.|सार्वम AI को अनुरोध भेजें? निजी जानकारी न दें। बुकिंग अपने आप नहीं होगी।'))
  if(!ok)throw Error('consent')
- return wire(op,{...data,lang:langCodes[lang],consent:true})
+ const stream=op==='assist'&&data.task!=='match'
+ const node=stream&&$(data.job?'brief':'response')
+ if(node){node.textContent=t('Thinking…|ఆలోచిస్తోంది…|सोच रहा है…');node.setAttribute('aria-live','polite')}
+ let answer=''
+ try{return await wire(op,{...data,stream,lang:langCodes[lang],consent:true},piece=>{if(node)node.textContent=(answer+=piece)})}
+ catch(e){if(node)node.textContent=t(errors.aiUnavailable);throw e}
 }
 async function smartSearch(text){
  if(!text)return $('find')?.focus()

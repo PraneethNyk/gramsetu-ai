@@ -16,6 +16,11 @@ async function loadResources(){
  try{
   const r=await wire('guide',{topic:id})
   if(r.records.length)found[id]=r
+  else if(r.pending){
+   setTimeout(async()=>{if(id!==guideTopic||!$('resources'))return
+    try{const update=await wire('guide',{topic:id});if(update.records.length&&id===guideTopic&&$('resources')){found[id]=update;$('resources').innerHTML=showResources()}}catch{}
+   },4300)
+  }
  }catch{}
  if(id===guideTopic&&$('resources'))$('resources').innerHTML=showResources()
 }

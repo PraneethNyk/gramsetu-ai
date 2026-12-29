@@ -21,7 +21,7 @@ async function main(){
  }
  console.log('PASS local signed identity fixture, audience, email, expiry and nonce checks')
  const db=await fixture({client,identity:async (value,aud,nonce)=>validate(issue(value),aud,nonce)})
- const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome'})
+ const browser=await chromium.launch({executablePath:process.env.GS_CHROME||'/usr/bin/google-chrome'})
  try{
   for(const role of ['customer','provider']){
    const page=await browser.newPage({viewport:{width:360,height:740},ignoreHTTPSErrors:true})

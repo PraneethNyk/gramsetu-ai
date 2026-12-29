@@ -8,9 +8,11 @@ function operator({role,env,store,origins=sites,identity,request,html}){
  if(!['admin','provider'].includes(role))throw Error('Invalid service role')
  const market=role==='admin'?createMarket(store,{env,identity,request}):null
  const page=html||fs.readFileSync(path.join(__dirname,'..',role+'.html'))
+ const ops=require('./operations.cjs')(store,env,request)
+ ops.start()
  const counters=new Map()
  const common={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','X-Robots-Tag':'noindex, nofollow','Permissions-Policy':'microphone=(self),camera=(),geolocation=(self)','Cross-Origin-Opener-Policy':'same-origin-allow-popups','Content-Security-Policy':"frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}
- const server=http.createServer(async(req,res)=>{
+ const server=http.createServer({keepAliveTimeout:15000},async(req,res)=>{
   const reply=(code,obj,type='application/json; charset=utf-8')=>{
    if(res.writableEnded||res.destroyed)return
    res.writeHead(code,{...common,'Content-Type':type})
@@ -19,7 +21,10 @@ function operator({role,env,store,origins=sites,identity,request,html}){
   const url=req.url.split('?',1)[0],origin=req.headers.origin
   const client=Object.keys(origins).find(k=>origins[k]===origin)
   const read=req.method==='GET'||req.method==='HEAD'
+  const started=performance.now()
+  if(url!=='/api/events')res.once('finish',()=>ops.observe(url,res.statusCode,Math.round(performance.now()-started)))
   try{
+   if(read&&url==='/livez')return reply(200,'live','text/plain')
    if(read&&url==='/healthz'){
     if(market)await store.revision()
     res.setHeader('Access-Control-Allow-Origin',origins.customer)
@@ -27,7 +32,7 @@ function operator({role,env,store,origins=sites,identity,request,html}){
     return reply(200,'ready','text/plain')
    }
    if(read&&['/','/'+role,'/'+role+'/','/'+role+'.html'].includes(url))return reply(200,page,'text/html; charset=utf-8')
-   if(!market||!/^\/api\/(config|settings|signin|sync|action|logout|signal|guide|speak|transcribe|assist)$/.test(url))return reply(404,{error:'missing'})
+   if(!market||!/^\/api\/(events|metrics|config|settings|signin|sync|action|logout|signal|guide|speak|transcribe|assist)$/.test(url))return reply(404,{error:'missing'})
    if(!client)return reply(403,{error:'forbidden'})
    res.setHeader('Vary','Origin')
    res.setHeader('Access-Control-Allow-Origin',origin)
@@ -53,7 +58,20 @@ function operator({role,env,store,origins=sites,identity,request,html}){
    if(!body||typeof body!=='object'||Array.isArray(body))return reply(400,{error:'invalid'})
    const cookie='__Host-GramSetuMain'
    const token=client==='admin'?(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'':req.headers['x-session']||''
-   const data=await market.run(client,op,body,token,ip)
+   if(['signin','config','assist','speak','transcribe','action'].includes(op)){
+    const cap={signin:20,config:100,action:160}[op]||40
+    if(!await store.rate('edge:'+id,cap,60000))return reply(429,{error:'limit'})
+   }
+   const stream=op==='assist'&&body.stream===true&&body.task!=='match'
+   function emit(chunk){
+    if(res.destroyed||res.writableEnded)return
+    if(!res.headersSent)res.writeHead(200,{...common,'Content-Type':'application/x-ndjson','Cache-Control':'private, no-store, no-transform','X-Accel-Buffering':'no'})
+    res.write(JSON.stringify(chunk)+'\n')
+   }
+   const data=await market.run(client,op==='metrics'?'events':op,body,token,ip,stream?emit:null)
+   if(op==='metrics')return data.me.admin?reply(200,ops.stats()):reply(403,{error:'forbidden'})
+   if(op==='events')return ops.watch(res,data.me,body,common)
+   if(stream){emit({done:true,...data});return res.end()}
    if(client==='admin'&&['signin','logout'].includes(op)){
     res.setHeader('Set-Cookie',cookie+'='+(data.token||'')+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(op==='logout'?0:28800))
     delete data.token
@@ -62,9 +80,12 @@ function operator({role,env,store,origins=sites,identity,request,html}){
   }catch(err){
    const e=exposed.has(err.message)?err.message:'offline'
    if(e==='offline')console.error('Request could not complete',err.name,typeof err.code==='string'&&/^[A-Z0-9_]{1,20}$/.test(err.code)?err.code:'')
+   if(res.headersSent)return res.end(JSON.stringify({error:e})+'\n')
    return reply(e==='offline'?503:e==='limit'?429:e==='locked'||e==='credentials'?401:e==='forbidden'?403:400,{error:e})
   }
  })
+ server.stopEvents=ops.stop
+ server.on('close',ops.stop)
  return server
 }
 if(require.main===module)(async()=>{
@@ -72,10 +93,13 @@ if(require.main===module)(async()=>{
  let store
  if(role==='admin'){
   if(!env.GS_OPERATOR_EMAIL_SHA256||!env.GS_ADMIN_PASSWORD_HASH)throw Error('Staff account missing')
+  if(env.RENDER&&(!env.GS_TEAM_SECRET||!env.DATABASE_URL))throw Error('Persistent storage configuration missing')
   store=await openMarket({url:env.DATABASE_URL,dbfile:env.RENDER?null:env.GS_DB||'gramsetu.sqlite'})
+  const settings=await require('./settings.cjs')(store,env).read()
+  console.log(JSON.stringify({event:'features',googleConfigured:!!settings.client,sarvamConfigured:!!settings.sarvam}))
  }
  const srv=operator({role,env,store})
- srv.listen(Number(env.PORT)||10000,'0.0.0.0',()=>console.log('GramSetu 5 ready',role,store?'shared store connected':'client'))
- process.on('SIGTERM',()=>srv.close(async()=>{if(store)await store.close();process.exit(0)}))
+ srv.listen(Number(env.PORT)||10000,'0.0.0.0',()=>console.log(JSON.stringify({event:'ready',role,version:6})))
+ process.on('SIGTERM',()=>{srv.stopEvents();srv.close(async()=>{if(store)await store.close();process.exit(0)})})
 })().catch(e=>{console.error('Startup failed. Check service configuration and database connectivity.',e.name);process.exit(1)})
 module.exports={operator,sites}

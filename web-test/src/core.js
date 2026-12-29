@@ -56,11 +56,47 @@ const places=[
  ['app','Apparala|అప్పరాల|अप्पराला','Kothakota'],
  ['kad','Kadukuntla|కడుకుంట్ల|कडुकुंटला','Wanaparthy']
 ]
+const intents=[
+ ['haul',/trolley|cargo|fertili[sz]er.{0,20}transport|transport.{0,20}fertili[sz]er|ట్రాలీ|ట్రాలి|సరుకు రవాణా|ट्रॉली|ढुलाई/i],
+ ['tractor',/tractor|plough|plow|ట్రాక్ట|దుక్కి|ट्रैक्टर|जुताई/i],
+ ['harvester',/harvest|కోత|हार्वेस्ट|फसल काट/i],
+ ['workers',/farm (?:workers?|labou?r)|కూలీలు|खेत मज़दूर/i],
+ ['helper',/maid|house help|sweep|పని మనిషి|ఇంటి పని|झाड़ू|घरेलू/i],
+ ['tailor',/tailor|uniform|యూనిఫా|కుట్టు|सिलाई|यूनिफ/i],
+ ['plumber',/plumb|ప్లంబ|प्लंब/i],['electrician',/electrician|ఎలక్ట్రీషియన్|इलेक्ट्रीशियन/i],
+ ['cook',/cook|వంట|खाना बन/i],['solar',/solar|సౌర|सोलर/i],['tiles',/tiles|టైల్స్|टाइल/i]
+]
+function fallback(text){return intents.find(([,re])=>re.test(text))?.[0]||''}
 function initial(){
  const pins={wana:'509103',gop:'509206',nag:'509235',edu:'509206',peb:'509104',kot:'509381',app:'509110',kad:'509381'}
  return {rev:1,seq:100,places:places.map(([id,name,mandal])=>({id,name,mandal,pin:pins[id],open:true,blocked:[],links:[],phc:'',phone:''})),listings:[],jobs:[],events:[]}
 }
+// Approximate settlement centres, never customer addresses. See ops/OPERATIONS.md.
+const centres={kad:[16.3098,77.9734],wana:[16.3618,78.0611],gop:[16.3966,78.149],edu:[16.35781,78.17431],kot:[16.377589,77.939554],peb:[16.2167,77.9833],app:[16.29394,77.89663],nag:[16.37,78.30]}
+const aliases={wana:'Wanaparthi|Vanaparthy|Vanaparthi|Wanaparty|वनपर्थी|वानापर्थी|వనపర్థి',gop:'Gopalpeta|Gopal Pet',edu:'Yedutla',peb:'Pebber|Pebbair',nag:'Nagapur',kot:'Kotta Kota'}
+const digits=s=>String(s||'').replace(/[०-९౦-౯]/g,v=>String(v.charCodeAt(0)-(v<'౦'?2406:3174)))
+const norm=s=>digits(s).normalize('NFKC').toLowerCase().split('|')[0].replace(/\s*\([^)]*\)\s*$|\s+[hbs]\.?\s*o\.?\s*$/g,'').replace(/[^\p{L}\p{M}\p{N}]/gu,'')
+const names=p=>(p.name+'|'+(aliases[p.id]||'')).split('|').map(norm).filter(Boolean)
+function resolve(d,x){
+ const name=norm(x.name),pin=digits(x.pin).trim()
+ if(!name||!/^[1-9]\d{5}$/.test(pin))return
+ const options=d.places.filter(p=>p.pin===pin&&names(p).includes(name))
+ return options.find(p=>p.id===x.area&&p.open)||options.find(p=>p.open)||options.find(p=>p.id===x.area)||options[0]
+}
+function point(p){return p?.centre||centres[p?.id]}
+function distance(a,b){
+ if(!a||!b)return null
+ const r=Math.PI/180,half=(x,y)=>Math.sin((x-y)*r/2)**2
+ return 12742*Math.asin(Math.sqrt(Math.min(1,half(a[0],b[0])+Math.cos(a[0]*r)*Math.cos(b[0]*r)*half(a[1],b[1]))))
+}
+function nearby(d,l){
+ const base=by(d.places,l.base)
+ if(!base||!enabled(d,l.base,l.service))return []
+ return d.places.filter(p=>!p.requested&&enabled(d,p.id,l.service)).map(p=>({id:p.id,km:p.id===l.base?0:distance(point(base),point(p))}))
+ .filter(x=>x.km!=null&&x.km<=l.radius).sort((a,b)=>a.km-b.km||a.id.localeCompare(b.id))
+}
 function allowed(d,l){
+ if(l.radius!=null)return nearby(d,l).map(x=>x.id)
  let p=by(d.places,l.base); if(!p)return []
  let near=[p.id,...p.links]
  if(['tractor','harvester','goods','haul'].includes(l.service))near.push(...p.links.reduce((a,k)=>{const next=by(d.places,k);return a.concat(next&&next.open?next.links:[])},[]))
@@ -105,7 +141,9 @@ function main(d,u,c){
   setArea(l,c);ls.unshift(l);event(l.id,'applied');return l.id
  }
  function setArea(l,c){
-  need(Array.isArray(c.areas)&&c.areas.length>0&&c.areas.every(v=>allowed(d,l).includes(v)),'range')
+  if(c.radius!=null)l.radius=int(c.radius,0,200)
+  const candidates=new Set(allowed(d,l))
+  need(Array.isArray(c.areas)&&c.areas.length>0&&c.areas.length<=d.places.length&&c.areas.every(v=>candidates.has(v)&&enabled(d,v,l.service)&&!place(v).requested),'range')
   need(Array.isArray(c.slots)&&c.slots.length>0&&c.slots.every(h=>times.includes(h)))
   if(c.off!=null){need(Array.isArray(c.off)&&c.off.every(s=>getDays().includes(s)));l.off=[...new Set(c.off)]}
   l.areas=[...new Set(c.areas)];l.slots=[...new Set(c.slots)]
@@ -127,21 +165,25 @@ function main(d,u,c){
  if(op==='requestArea'){
   let name=str(c.name,2,65),mandal=str(c.mandal,2,65),pin=str(c.pin,6,6)
   need(/^[1-9]\d{5}$/.test(pin))
-  let old=d.places.find(p=>p.pin===pin&&p.name.split('|')[0].toLowerCase()===name.toLowerCase())
+  let old=resolve(d,{pin,name})
   if(old){if(old.requested&&old.creator!==uid){old.requesters=old.requesters||[];if(!old.requesters.includes(uid))old.requesters.push(uid)}return old.id}
   need(d.places.filter(p=>p.creator===uid&&!p.open).length<10,'limit')
   const p={id:'V'+(++d.seq),name,mandal,pin,creator:uid,requested:true,open:false,links:[],blocked:[],phc:'',phone:''}
   d.places.push(p);event(p.id,op);return p.id
  }
- if(['place','switch','link','health','addArea'].includes(op)){
+ if(['centre','place','switch','link','health','addArea'].includes(op)){
   need(admin,'forbidden')
   if(op==='addArea'){
    let name=str(c.name,2,65),mandal=str(c.mandal,2,65),pin=str(c.pin,6,6);need(/^[1-9]\d{5}$/.test(pin))
-   need(!d.places.some(p=>p.pin===pin&&p.mandal.toLowerCase()===mandal.toLowerCase()&&p.name.split('|')[0].toLowerCase()===name.toLowerCase()),'duplicate')
+   need(!resolve(d,{pin,name}),'duplicate')
    const p={id:'V'+(++d.seq),name,mandal,pin,open:false,links:[],blocked:[],phc:'',phone:''}
    d.places.push(p);event(p.id,op);return p.id
   }
   let p=place(c.id);need(p)
+  if(op==='centre'){
+   need(c.checked===true&&[c.lat,c.lon].every(Number.isFinite)&&c.lat>=6&&c.lat<=38&&c.lon>=68&&c.lon<=98,'verify')
+   p.centre=[c.lat,c.lon];p.locatedAt=now
+  }
   if(op==='place'){p.open=c.open===true;if(p.open)p.requested=false}
   if(op==='switch'){need(item(c.service));p.blocked=p.blocked.filter(s=>s!==c.service);if(!c.active)p.blocked.push(c.service)}
   if(op==='link'){
@@ -236,7 +278,7 @@ function main(d,u,c){
  return j.id
 }
 function apply(d,u,c){const db=JSON.parse(JSON.stringify(d));const result=main(db,u,c);db.rev++;return {db,result}}
-function view(d,u){
+function view(d,u,delta=false){
  const uid=u.id,admin=u.admin===true,staff=u.role==='provider'
  const jobs=d.jobs.filter(j=>admin||(staff?j.worker===uid:j.customer===uid)).map(j=>{
    let x={...j},contact=activeContact.includes(j.state)&&by(d.listings,j.provider)?.status==='approved'
@@ -244,11 +286,11 @@ function view(d,u){
    if(!admin&&j.customer!==uid)delete x.customerRef
    return x
  })
- const listings=d.listings.filter(l=>admin||(staff?l.owner===uid:l.status==='approved'&&l.active&&enabled(d,l.base,l.service))).map(l=>{let x={...l};if(!admin){delete x.phone;if(!staff)delete x.opt}return x})
- const blocks=d.jobs.filter(blocking).filter(j=>!staff||j.worker===uid).map(({worker,date,hour,end,state,id,held})=>({worker,date,hour,end,state:state==='hold'?held:state,id}))
- return {rev:d.rev,jobs,places:d.places.filter(p=>!p.requested||admin||p.creator===uid||p.requesters?.includes(uid)).map(p=>{let x={...p};delete x.creator;delete x.requesters;if(!u.signedIn||p.ashaUntil<Date.now()){x.asha='';x.ashaPhone=''}return x}),listings,blocks,events:admin?d.events.slice(-50):[]}
+ const listings=delta?[]:d.listings.filter(l=>admin||(staff?l.owner===uid:l.status==='approved'&&l.active&&enabled(d,l.base,l.service))).map(l=>{let x={...l};if(!admin){delete x.phone;if(!staff)delete x.opt}return x})
+ const blocks=(d.blocks||d.jobs).filter(blocking).filter(j=>!staff||j.worker===uid).map(({worker,date,hour,end,state,id,held})=>({worker,date,hour,end,state:state==='hold'?held:state,id}))
+ return {rev:d.rev,jobs,places:delta?[]:d.places.filter(p=>!p.requested||admin||p.creator===uid||p.requesters?.includes(uid)).map(p=>{let x={...p};delete x.creator;delete x.requesters;if(!u.signedIn||p.ashaUntil<Date.now()){x.asha='';x.ashaPhone=''}return x}),listings,blocks,events:admin?d.events.slice(-50):[]}
 }
-return {catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,options,apply,view,phoneRE,activeContact}
+return {fallback,blocking,execute:main,resolve,norm,names,digits,point,distance,nearby,catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,options,apply,view,phoneRE,activeContact}
 })()
 if(typeof module!=='undefined')module.exports=GS
 

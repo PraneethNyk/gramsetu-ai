@@ -9,8 +9,8 @@ function settings(store,env){
   const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key,iv)
   return Buffer.concat([iv,c.update(JSON.stringify(value),'utf8'),c.final(),c.getAuthTag()]).toString('base64')
  }
- async function read(){
-  const data=await store.settings()
+ async function read(provided){
+  const data=provided===undefined?await store.settings():provided
   if(!data)return {client:env.GOOGLE_CLIENT_ID||'',sarvam:env.SARVAM_ENABLED==='yes'?env.SARVAM_API_KEY||'':'',cap:12}
   const raw=Buffer.from(data,'base64')
   const c=crypto.createDecipheriv('aes-256-gcm',key,raw.subarray(0,12))

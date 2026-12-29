@@ -12,7 +12,7 @@ async function run(){
  }
  // Use a fresh local store or the isolated CI database only. Never touch deployment data.
  const cfg=process.env.GS_CI_STORE&&process.env.CI==='true'&&process.env.RENDER!=='true'?{url:process.env.GS_CI_STORE}:{dbfile:':memory:'}
- const db=await store(cfg)
+ const db=await store({...cfg,secret:uid()})
  try{
   const setup=uid(),privatePass=uid(),owner='ops@example.invalid',secret=uid()
   const env={GS_TEAM_SECRET:uid(),GS_OPERATOR_EMAIL_SHA256:hash(owner),GS_ADMIN_PASSWORD_HASH:await passwordHash(setup)}

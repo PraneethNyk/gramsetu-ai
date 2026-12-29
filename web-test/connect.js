@@ -28,7 +28,11 @@ const authError={
  googleOnly:'Please continue with Google.|Google తో కొనసాగండి.|Google से आगे बढ़ें।'
 }
 Object.assign(errors,authError)
-async function wire(op,body={}){
+const currentArea=()=>customer?(replacing?job(replacing)?.area:active?.area)||'':''
+let scopeLoaded='',liveStream,streamID='',streamReady=false,wantUpdate=0,nextPoll=0
+async function wire(op,body={},onChunk){
+ const scope=currentArea()
+ if(op==='sync'||op==='action')body={...body,area:scope}
  const h={'Content-Type':'application/json','X-GramSetu':'5'}
  if(!admin&&session)h['X-Session']=session
  let response
@@ -36,7 +40,22 @@ async function wire(op,body={}){
  const timer=setTimeout(()=>controller.abort(),['config','sync','signin'].includes(op)?65000:31000)
  try{
   const res=await fetch(endpoint+'/api/'+op,{method:'POST',redirect:'error',headers:h,credentials:admin?'same-origin':'omit',cache:'no-store',body:JSON.stringify(body),signal:controller.signal})
-  response=await res.json()
+  if(res.headers.get('content-type')?.includes('ndjson')){
+   let pending=''
+   const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+   while(true){
+    const r=await reader.read()
+    if(r.done)break
+    const lines=(pending+r.value).split('\n');pending=lines.pop()
+    for(const line of lines.filter(Boolean)){
+     const msg=JSON.parse(line)
+     if(msg.text&&onChunk)onChunk(msg.text)
+     if(msg.done||msg.error)response=msg
+    }
+   }
+   if(!response)throw Error('offline')
+  }else response=await res.json()
+  if(response.view)response.scope=scope
  }catch{status(false);throw Error('offline')}finally{clearTimeout(timer)}
  if(response.error){
   // The staff API returns "locked" before authentication. This is a healthy reply.
@@ -49,9 +68,13 @@ async function wire(op,body={}){
 }
 function take(r){
  if(!r.me)return
- if(r.view&&(me?.id!==r.me.id||!d||r.view.rev>=d.rev))d=r.view
+ if(r.view&&(me?.id!==r.me.id||!d||r.view.rev>=d.rev)){
+  d=r.view.listings?r.view:{...d,...r.view}
+  scopeLoaded=r.scope||''
+ }
  me=r.me;rings=r.rings||[];callReady=r.ai
- if(active&&!area(active.area))active.area=align({...active,name:tIndex(active.name)})?.id||''
+ if(active&&d.rev>=0)active.area=align(active)?.id||''
+ setTimeout(updateStream,0)
  paintCalls()
 }
 async function api(path,data){
@@ -176,16 +199,24 @@ async function refreshDesk(){
  polling=true
  try{
   const before=d.rev,id=me.id
-  const r=await wire('sync',{rev:before})
+  const areaNow=currentArea(),changed=scopeLoaded!==areaNow,aiBefore=callReady
+  const r=await wire('sync',changed?{}:{rev:before,catalog:d.catalog})
+  if(areaNow!==currentArea())return
   if(!me||id!==me.id||netBusy||isAuth())return
   take(r)
-  if(before!==d.rev){
-   const busy=['address','map','roster','signup','checkout'].includes(screen)||document.querySelector('main details[open],main input:focus,main select:focus,main textarea:focus,main input[type=checkbox]:checked')||['lookup','terms','chatText','reason','find','payRef','question'].some(x=>val(x))
-   if(busy){
-    if($('updates'))$('updates').innerHTML=btn('refresh',t('New details · refresh|కొత్త సమాచారం|नई जानकारी देखें'),'compact')
+  if(changed||before!==d.rev||aiBefore!==callReady){
+   if($('routeList'))updateRoutes(false)
+   const editing=['address','map','roster','signup','checkout'].includes(screen)||document.querySelector('main details[open],main input:focus:not(#find):not(#lookup),main select:focus,main textarea:focus,main input[type=checkbox]:checked')||['terms','chatText','reason','payRef','question','modelKey','oauthClient'].some(x=>val(x))
+   if(editing){
+    if($('updates'))$('updates').innerHTML=btn('refresh',t('Updates available · review|మార్పులు చూడండి|बदलाव देखें'),'compact')
    }else{
     if(screen==='detail')keepScope()
-    const y=window.scrollY;render();window.scrollTo(0,y)
+    const y=window.scrollY,field=$('find')||$('lookup'),value=field?.value,focus=field===document.activeElement
+    render()
+    const target=field&&$(field.id)
+    if(target&&value){target.value=value;target.dispatchEvent(new Event('input',{bubbles:true}))}
+    if(target&&focus)target.focus({preventScroll:true})
+    window.scrollTo(0,y)
    }
   }
  }catch(e){
@@ -198,3 +229,39 @@ window.addEventListener('offline',()=>status(false))
 window.addEventListener('focus',refreshDesk)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDesk()})
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
+
+async function updateStream(){
+ const scope=currentArea()
+ const id=me&&!isAuth()&&!document.hidden?ROLE+'/'+me.id+'/'+scope:''
+ if(id===streamID)return
+ liveStream?.abort();streamID=id;streamReady=false;wantUpdate=0
+ if(!id)return
+ const ctl=liveStream=new AbortController()
+ const headers={'Content-Type':'application/json','X-GramSetu':'5'}
+ if(!admin&&session)headers['X-Session']=session
+ let retry=3500
+ try{
+  const res=await fetch(endpoint+'/api/events',{method:'POST',body:JSON.stringify({area:scope,rev:d.rev}),headers,credentials:admin?'same-origin':'omit',redirect:'error',cache:'no-store',signal:ctl.signal})
+  if(!res.ok||!res.body)return
+  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer=''
+  while(liveStream===ctl){
+   const r=await reader.read()
+   if(r.done){retry=800;break}
+   streamReady=true
+   const lines=(buffer+r.value).split('\n');buffer=lines.pop()
+   for(const text of lines)if(/^data: [0-9]+$/.test(text))wantUpdate=Math.max(wantUpdate,Number(text.slice(6)))
+   if(wantUpdate>d.rev)refreshDesk()
+  }
+ }catch{}finally{
+  if(liveStream===ctl){streamReady=false;setTimeout(()=>{if(liveStream===ctl){streamID='';updateStream()}},retry+Math.random()*700)}
+ }
+}
+function pulse(){
+ if(document.hidden)return
+ if(me&&!isAuth()&&(wantUpdate>d.rev||scopeLoaded!==currentArea())&&online!==false){refreshDesk();return}
+ if(Date.now()<nextPoll)return
+ nextPoll=Date.now()+(streamReady&&!me?.signedIn?22000:streamReady?7500:3500)+Math.random()*400
+ refreshDesk()
+}
+document.addEventListener('visibilitychange',updateStream)
