@@ -35,6 +35,10 @@ A new database contains service definitions and eight initial localities, with n
 
 ### Mobile sign-in and voice
 
+[Mobile Selenium and PostgreSQL run](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52561849908) · [Live Sarvam 105B plan check](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52561850053)
+
+On 29 December, one live Sarvam request for Wanaparthy matched House help for two hours on 30 December at 09:00 IST. The separate Selenium test used disposable accounts, simulated AI and a test provider. It verified ₹480 for two hours, one confirmation after reload and no address disclosure to the provider before confirmation. The test price is illustrative.
+
 Choose Google first. For a new Customer or Provider account, add an Indian mobile number once and select **Finish sign-in**. Existing Google accounts resume their activity directly. On the first Sarvam action, choose whether to share text and voice for this tab. Change the choice under **Account**. Your browser may ask for microphone permission separately.
 
 ### What runs today

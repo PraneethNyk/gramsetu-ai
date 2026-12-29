@@ -20,3 +20,40 @@ jobs:
           node-version: 24
       - name: Verify served pages, CORS, shared guest view and staff session gates
         run: node web-test/published.cjs
+      - name: Check hosted practice and recovery pages in mobile Chrome without signing in
+        run: |
+          python3 -m venv "$RUNNER_TEMP/live-browser"
+          source "$RUNNER_TEMP/live-browser/bin/activate"
+          python -m pip install -q 'selenium==4.33.0'
+          python - <<'PY'
+          import shutil
+          from selenium import webdriver
+          from selenium.webdriver.chrome.service import Service
+          from selenium.webdriver.common.by import By
+          from selenium.webdriver.support.ui import WebDriverWait
+          from selenium.webdriver.support import expected_conditions as EC
+          options = webdriver.ChromeOptions()
+          options.add_argument('--headless=new')
+          options.add_experimental_option('mobileEmulation', {'deviceMetrics': {
+              'width': 360, 'height': 740, 'pixelRatio': 1, 'mobile': True, 'touch': True
+          }})
+          customer = 'https://gramsetu-ai-customer-pilot.onrender.com/'
+          with webdriver.Chrome(service=Service(shutil.which('chromedriver')), options=options) as browser:
+              wait = WebDriverWait(browser, 75)
+              browser.get(customer+'?practice=wana')
+              for state in ('Choose a time','Practice quote ready','Practice booking confirmed','Practice booking cancelled'):
+                  wait.until(EC.text_to_be_present_in_element((By.ID, 'demoState'),state))
+                  assert browser.execute_script("return document.documentElement.scrollWidth <= 361")
+                  if state != 'Practice booking cancelled':
+                      browser.find_element(By.ID,'demoNext').click()
+              assert browser.execute_script("return performance.getEntriesByType('resource').every(r=>!r.name.includes('/api/'))")
+              print('PASS hosted practice quote, confirmation and cancellation with no marketplace calls')
+              browser.get('https://gramsetu-ai-admin-private.onrender.com/')
+              reset = wait.until(EC.visibility_of_element_located((By.LINK_TEXT,'Forgot admin password?')))
+              assert reset.get_attribute('href') == customer+'?recover=owner'
+              browser.get(customer+'?recover=owner')
+              wait.until(EC.text_to_be_present_in_element((By.TAG_NAME,'main'),'Reset admin password'))
+              wait.until(EC.presence_of_element_located((By.CSS_SELECTOR,'#googleBtn[data-ready=yes] iframe')))
+              assert not browser.find_elements(By.CSS_SELECTOR,'#accountPhone,#newPassword')
+              print('PASS hosted Admin recovery link and Google control, no credentials or reset submitted')
+          PY

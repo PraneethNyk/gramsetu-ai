@@ -1,14 +1,17 @@
 name: Check one synthetic booking plan with Sarvam
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/role-plan.yml']
+    inputs:
+      allow_one_call:
+        description: Use one Sarvam API request with a synthetic example
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 jobs:
   plan:
-    if: github.run_attempt == 1 && (github.event_name == 'workflow_dispatch' || github.event.before == '56a32dd315a6707d9ade4848d43e45c00b2484c14758681f8ec7fb7fc59f7553')
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && inputs.allow_one_call
     timeout-minutes: 3
     runs-on: ubuntu-latest
     steps:

@@ -44,7 +44,7 @@ The three sites share the same accounts and marketplace database. Customer and P
 
 ### 4. Connect Google and Sarvam
 
-Both integrations are optional for email booking. The release tests use simulated identities and model responses. A production setup requires a valid client ID, approved origin and authorized API credits. Do not share passwords or keys in a message or public repository.
+The isolated release tests use simulated identities and model responses. A [separate live plan check](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52561850053) verified one synthetic Wanaparthy request using Sarvam 105B. It matched House help for two hours at 09:00 IST the next day. A production setup requires a valid client ID, approved origin and authorized API credits. Do not share passwords or keys in a message or public repository.
 
 **Google sign-in**
 
@@ -80,10 +80,17 @@ node web-test/private/check.cjs
 npm install --prefix qa-tools --ignore-scripts --no-audit --no-fund playwright@1.56.1
 NODE_PATH="$PWD/qa-tools/node_modules" node web-test/verify.cjs
 NODE_PATH="$PWD/qa-tools/node_modules" node web-test/google-ui.cjs
+python3 -m venv .selenium
+source .selenium/bin/activate
+python -m pip install 'selenium==4.33.0'
+GS_DRIVER="$(command -v chromedriver)" NODE_PATH="$PWD/qa-tools/node_modules" node web-test/selenium.cjs
+deactivate
 node web-test/published.cjs
 ```
 
 The browser checks use Linux Chrome at `/usr/bin/google-chrome` and OpenSSL for temporary loopback HTTPS. The last check contacts the public sites while signed out. Only the isolated checks create accounts and bookings. A mobile browser viewport is a layout check. It cannot establish physical-device audio quality or user satisfaction.
+
+Use a ChromeDriver matching your installed Chrome. The [Selenium run](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52561849908) checked the ₹300 practice flow and a separate ₹480 order in an isolated PostgreSQL database. It did not send work to a live provider.
 
 **How the system is built**
 
