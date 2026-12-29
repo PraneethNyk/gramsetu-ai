@@ -91,6 +91,25 @@ async function run(){
   const g={method:'google',challenge:login.challenge,credential:login.nonce,phone:'9000000000'}
   assert((await call('customer','signin',g)).token)
   await assert.rejects(call('customer','signin',g),/credentials/)
+  const begin=async()=>{
+   const ch=await call('customer','config')
+   const first=await call('customer','signin',{method:'google',challenge:ch.challenge,credential:ch.nonce})
+   assert(first.needsMobile&&!first.token&&first.expires>Date.now())
+   return {method:'finishGoogle',pending:first.pending,phone:'+91 90000 00000'}
+  }
+  const signup=await begin()
+  await assert.rejects(call('customer','sync',{},signup.pending),/locked/)
+  await assert.rejects(call('customer','signin',{...signup,phone:'90'}),/mobile/)
+  const registered=await call('customer','signin',signup)
+  assert.equal((await call('customer','sync',{},registered.token)).me.phone,'9000000000')
+  await assert.rejects(call('customer','signin',signup),/profileExpired/)
+  const wrongRole=await begin()
+  await assert.rejects(call('provider','signin',wrongRole),/profileExpired/)
+  const expired=uid()+uid()+'abcd'
+  await db.challenge(expired,'profile:customer:'+require('./auth.cjs').digest('123456-simulation.apps.googleusercontent.com'),'customer:google:'+uid(),Date.now()-1000)
+  await assert.rejects(call('customer','signin',{...signup,pending:expired}),/profileExpired/)
+  for(const value of ['९०००००००००','౯౦౦౦౦౦౦౦౦౦','0091 90000-00000','09000000000'])assert.equal(GS.mobileNumber(value),'9000000000')
+  console.log('PASS Google enrolment requires mobile, retry, role isolation, one-time use and expiry')
   const ai=(op,data)=>call('customer',op,{lang:'te',consent:true,...data},c)
   assert.equal((await ai('assist',{task:'match',text:'tractor'})).service,'tractor')
   assert.equal((await ai('speak',{text:'work'})).audio,'YWJj')

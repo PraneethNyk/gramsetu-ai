@@ -29,6 +29,10 @@ All three apps use one marketplace. An Admin browser can be closed after setup. 
 
 A new database contains service definitions and eight initial localities, with no invented providers or bookings. Searching another area is supported. Availability depends on the actual provider roster and the Admin's coverage settings.
 
+### Mobile sign-in and voice
+
+Choose Google first. For a new Customer or Provider account, add an Indian mobile number once and select **Finish sign-in**. Existing Google accounts resume their activity directly. On the first Sarvam action, choose whether to share text and voice for this tab. Change the choice under **Account**. Your browser may ask for microphone permission separately.
+
 ### What runs today
 
 - 38 bookable service types across farm work, home help, repairs, construction, tailoring, tuition, solar, compost and transport. A bulk compost request can reserve tractor transport with the order.

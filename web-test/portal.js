@@ -3,27 +3,42 @@ Object.assign(errors,{private:'Keep phone numbers, links and OTPs out of message
 Object.assign(images,{guide:'<path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1zM12 6v14"/>',device:images.more,listings:images.jobs,admin:images.home,ledger:images.jobs})
 Object.assign(statusText,{enquiry:'Checking conditions|పని షరతులు|शर्तों पर चर्चा',quoted:'Quote ready|ధర సిద్ధం|प्रस्ताव तैयार'})
 const intro=()=>t(customer?'Customer|వినియోగదారు|ग्राहक':provider?'Provider|సేవాదారు|प्रदाता':'Admin|నిర్వాహకులు|प्रशासन')
-function navigate(to){stopSound();screen=to;render();document.documentElement.scrollTop=0;document.body.scrollTop=0}
+function navigate(to){cancelAudio?.();stopSound();screen=to;render();document.documentElement.scrollTop=0;document.body.scrollTop=0}
 const signLabel=()=>t('Sign in|సైన్ ఇన్|साइन इन')
-function gate(to){if(me?.signedIn)return navigate(to);nextView=to;authState='password';authNote='';navigate('signin');getLogin()}
+function gate(to){if(me?.signedIn)return navigate(to);nextView=to;resetLogin();navigate('signin');getLogin()}
 function fieldBack(){if(!me||screen===landing)return false;navigate(({address:'location',map:'address',lesson:'guide',catalog:'home',detail:replacing?'job':'catalog',checkout:'cart',review:'checkout',job:customer?'jobs':landing,signup:'listings',roster:'listings',zone:'admin',signin:nextView==='review'?'review':'home'})[screen]||landing);return true}
+function phoneField(){
+ return '<label for="accountPhone">'+t('Mobile number|మొబైల్ నంబర్|मोबाइल नंबर')+
+ '<span class="phoneEntry"><span class="dialCode">+91</span><input id="accountPhone" name="accountPhone" inputmode="tel" type="tel" autocomplete="tel-national" enterkeyhint="done" maxlength="26" required aria-describedby="phoneHint authNote" placeholder="'+t('10 digits|10 అంకెలు|10 अंक')+'"></span></label>'+
+ '<small id="phoneHint">'+t('Enter your Indian mobile number. You can also paste it with +91.|మీ 10 అంకెల ఫోన్ నంబర్ ఇవ్వండి. +91తో కూడా పేస్ట్ చేయవచ్చు.|अपना भारतीय मोबाइल नंबर डालें। +91 के साथ भी पेस्ट कर सकते हैं।')+'</small>'
+}
 function authUI(){
+ const back=customer&&!finishingSession?btn('back',icon('back',20)+T('back'),'flat compact'):''
+ const notice='<p id="authNote" role="status" aria-live="polite">'+e(authNote)+'</p>'
+ if(finishingSession)return box(title(t('Open your account|మీ ఖాతా తెరవండి|खाता खोलें'))+notice+btn('retryLogin',t('Try again|మళ్లీ ప్రయత్నించండి|फिर कोशिश करें'),'primary full'),'box authSheet')
+ if(profileTicket)return back+box('<span class="verifiedLabel">✓ '+t('Google account confirmed|Google ఖాతా నిర్ధారణ అయింది|Google खाता सत्यापित')+'</span>'+
+  title(t('Add your mobile number|మీ మొబైల్ నంబర్ ఇవ్వండి|अपना मोबाइल नंबर जोड़ें'))+
+  hint(t('One last step for this account. Next time, just use Google.|ఈ ఖాతాకు ఒక్కసారి చాలు. తర్వాత Google తో సైన్ ఇన్ చేయండి.|सिर्फ़ एक बार। अगली बार सीधे Google से साइन इन करें।'))+
+  form('account',phoneField()+notice,t('Finish sign-in|సైన్ ఇన్ పూర్తి చేయండి|साइन इन पूरा करें'),'stack')+
+  btn('retryLogin',t('Use a different account|మరో ఖాతా వాడండి|दूसरा खाता चुनें'),'flat full'),'box authSheet')
+
  const create=authState==='create',changing=authState==='rotate'
  const heading=admin?t('Admin sign-in|నిర్వాహకుల ప్రవేశం|एडमिन साइन इन'):create?t('Create your account|కొత్త ఖాతా|खाता बनाएँ'):provider?t('Provider sign-in|సేవాదారు ప్రవేశం|प्रदाता साइन इन'):t('Sign in to GramSetu|గ్రామసేతులోకి రండి|ग्रामसेतु में साइन इन करें')
  const sub=admin?'Manage providers, villages and bookings.|సేవలు, గ్రామాలు, బుకింగ్‌లు నిర్వహించండి.|सेवाएँ, गाँव और बुकिंग संभालें।':provider?'List your skills and manage local requests.|మీ నైపుణ్యాలతో పని పొందండి.|अपने हुनर से स्थानीय काम पाएँ।':'Save your bookings and get updates on your work.|బుకింగ్‌లు, పని వివరాలు చూడండి.|बुकिंग और काम की जानकारी पाएँ।'
- const phone=input('accountPhone',t('Mobile number|మొబైల్ నంబర్|मोबाइल नंबर'),'','type="tel" autocomplete="tel" inputmode="tel" maxlength="18" placeholder="+91" required')+hint(t('For your account only. Your number stays private.|మీ ఖాతా కోసం మాత్రమే.|केवल आपके खाते के लिए।'))
+ const phone=phoneField()
  const pass=input('accountEmail',t('Email|ఈమెయిల్|ईमेल'),customerEmail,'type="email" inputmode="email" autocomplete="username" required')+
  input('accountPassword',t('Password|పాస్‌వర్డ్|पासवर्ड'),'','type="password" autocomplete="'+(create?'new-password':'current-password')+'" required maxlength="160"'+(create?' minlength="10"':''))+
  (create?hint(t('At least 10 characters|కనీసం 10 అక్షరాలు|कम से कम 10 अक्षर'))+phone:'')+
  (changing?input('newPassword',t('New password · at least 12 characters|కొత్త పాస్‌వర్డ్|नया पासवर्ड'),'','type="password" minlength="12" required autocomplete="new-password"'):'')
  const goPass=form('account',pass,changing?t('Save and sign in|సేవ్ చేసి లాగిన్ అవ్వండి|सहेजकर साइन इन करें'):create?t('Create account|ఖాతా సృష్టించండి|खाता बनाएँ'):signLabel(),'stack')
  const google=!!challenge?.client&&!admin
- return (customer?btn('back',icon('back',20)+T('back'),'flat compact'):'')+
- box('<div class="accountIcon">'+icon(admin?'admin':provider?'work':'more',27)+'</div>'+title(heading)+hint(t(sub))+
- '<p id="authNote" role="status">'+e(authNote)+'</p>'+
- (google?phone+'<div id="googleBtn"></div><details><summary>'+t('Use an existing password|పాస్‌వర్డ్ వాడండి|मौजूदा पासवर्ड')+'</summary>'+goPass+'</details>':
+ const waiting=!admin&&!challenge&&!authNote
+ const progress='<div class="loginLoading" role="status">'+t('Loading sign-in options…|సైన్ ఇన్ ఎంపికలు లోడ్ అవుతున్నాయి…|साइन इन विकल्प खुल रहे हैं…')+'</div>'
+ return back+box('<div class="accountIcon">'+icon(admin?'admin':provider?'work':'more',27)+'</div>'+title(heading)+hint(t(sub))+
+ notice+
+ (waiting?progress:google?'<div id="googleBtn">'+progress+'</div><details><summary>'+t('Use an existing password|పాస్‌వర్డ్ వాడండి|मौजूदा पासवर्ड')+'</summary>'+goPass+'</details>':
  goPass+(admin?'':btn('authMode',create?t('Already registered? Sign in|ఇప్పటికే ఖాతా ఉందా?|पहले से खाता है? साइन इन करें'):t('New here? Create account|కొత్త ఖాతా సృష్టించండి|नया खाता बनाएँ'),'flat full')))+
- (!admin&&(!challenge||challenge.client)?'<div id="refreshAccount">'+btn('retryLogin',t('Refresh sign-in options|మళ్లీ ప్రయత్నించండి|फिर प्रयास करें'),'compact flat')+'</div>':''),
+ (!admin&&!waiting&&(!challenge||challenge.client)?'<div id="refreshAccount">'+btn('retryLogin',t('Refresh sign-in options|మళ్లీ ప్రయత్నించండి|फिर प्रयास करें'),'compact flat')+'</div>':''),
  'box authSheet')
 }
 const signOut=()=>btn('logout',t('Sign out|లాగ్ అవుట్|साइन आउट'),'danger full')
@@ -51,9 +66,9 @@ async function saveConfig(){
 }
 function deviceUI(){
  return title(T('more'))+box(h(intro())+hint(t(provider?'Only your own listings and work requests appear here.|మీ సేవలు, పనులు మాత్రమే.|केवल आपके काम और सेवाएँ।':'Your changes sync automatically with the other apps.|మార్పులు అన్ని యాప్‌లకు చేరతాయి.|बदलाव सभी ऐप में अपने आप दिखेंगे।'))+
- (provider?go('listings',T('listings'),'primary full'):go('admin',T('adminName'),'primary full')))+(admin?connectionPanel():'')+signOut()
+ (provider?go('listings',T('listings'),'primary full'):go('admin',T('adminName'),'primary full')))+(admin?connectionPanel():sarvamSettings())+signOut()
 }
-function moreUI(){return title(T('more'))+placeButton()+(me.signedIn?box(h(t('Your account|మీ ఖాతా|आपका खाता'))+hint('+91 ••••••'+e(me.phone?.slice(-4)))+go('jobs',T('jobs'),'primary full'))+signOut():btn('signIn',signLabel(),'primary full'))+box(h(T('payment'))+hint(t('Pay your provider after you check the work. Never share a PIN or OTP.|పని చూసి డబ్బు ఇవ్వండి. పిన్, OTP ఇవ్వవద్దు.|काम देखकर भुगतान करें। पिन या ओटीपी साझा न करें।')))}
+function moreUI(){return title(T('more'))+placeButton()+(me.signedIn?box(h(t('Your account|మీ ఖాతా|आपका खाता'))+hint('+91 ••••••'+e(me.phone?.slice(-4)))+go('jobs',T('jobs'),'primary full'))+sarvamSettings()+signOut():btn('signIn',signLabel(),'primary full'))+box(h(T('payment'))+hint(t('Pay your provider after you check the work. Never share a PIN or OTP.|పని చూసి డబ్బు ఇవ్వండి. పిన్, OTP ఇవ్వవద్దు.|काम देखकर भुगतान करें। पिन या ओटीपी साझा न करें।')))}
 function nearServices(){
  const a=chosen()
  if(!a?.open)return ''
@@ -69,7 +84,7 @@ function render(){
  let page=screen==='home'&&!active?'location':screen
  const pages=customer?{home:homeUI,location:locationUI,address:addressUI,map:mapUI,cart:cartUI,detail:detailUI,catalog:catalogUI,checkout:checkoutUI,review:reviewUI,health:healthUI,guide:guideUI,lesson:lessonUI,job:jobUI,jobs:jobsUI,signin:authUI,more:moreUI}:provider?{work:workUI,job:jobUI,signup:providerUI,roster:providerUI,listings:listingUI,device:deviceUI}:{admin:adminUI,zone:zoneUI,job:jobUI,ledger:ledgerUI,device:deviceUI}
  let content=isAuth()?authUI():(!nav.includes(screen)?line(btn('back',icon('back',19)+T('back'),'flat compact'),btn('refresh',T('refresh'),'flat compact')):'')+(pages[page]||pages[landing])()
- $('app').innerHTML='<header>'+logo+select('lang','',[['0','English'],['1','తెలుగు'],['2','हिन्दी']],lang)+'</header><div class="roleBar '+ROLE+'"><b>'+intro()+'</b><span>'+(customer?(me?.signedIn?t('Pay after service|పని తరువాత చెల్లింపు|काम के बाद भुगतान'):btn('signIn',signLabel(),'quickLogin')):t('GramSetu|గ్రామసేతు|ग्रामसेतु'))+'</span><b id="status"></b></div><div id="updates"></div><main>'+content+'</main>'+(me&&!isAuth()?'<nav class="bar '+ROLE+'">'+nav.map(k=>go(k,icon(k)+T(k)+(k==='work'&&d.jobs.some(j=>['requested','enquiry'].includes(j.state))?' • '+d.jobs.filter(j=>['requested','enquiry'].includes(j.state)).length:''),page===k?'sel':'')).join('')+'</nav>':'')
+ $('app').innerHTML='<header>'+logo+select('lang','',[['0','English'],['1','తెలుగు'],['2','हिन्दी']],lang)+'</header><div class="roleBar '+ROLE+'"><b>'+intro()+'</b><span>'+(customer?(me?.signedIn?go('more','✓ '+t('Signed in|సైన్ ఇన్ అయ్యారు|साइन इन हुआ'),'quickLogin'):isAuth()?'':btn('signIn',signLabel(),'quickLogin')):t('GramSetu|గ్రామసేతు|ग्रामसेतु'))+'</span><b id="status"></b></div><div id="updates"></div><main>'+content+'</main>'+(me&&!isAuth()?'<nav class="bar '+ROLE+'">'+nav.map(k=>go(k,icon(k)+T(k)+(k==='work'&&d.jobs.some(j=>['requested','enquiry'].includes(j.state))?' • '+d.jobs.filter(j=>['requested','enquiry'].includes(j.state)).length:''),page===k?'sel':'')).join('')+'</nav>':'')
  $('lang').setAttribute('aria-label','Language • భాష • भाषा');status(online)
  if(page==='map')setupMap()
  if(isAuth())showGoogle()
@@ -92,12 +107,14 @@ async function extra(k,x){
  case 'signIn':return gate(screen==='signin'?'home':screen)
  case 'loginBooking':return gate('review')
  case 'authMode':customerEmail=val('accountEmail');authState=authState==='create'?'password':'create';authNote='';return render()
- case 'retryLogin':authNote='';return getLogin()
+ case 'retryLogin':return retryLogin()
  case 'sarvamMic':return recordVoice()
- case 'endRecording':recorder?.stop();return
+ case 'endRecording':if(recorder?.state==='recording')recorder.stop();return
+ case 'cancelRecording':cancelAudio?.();return
+ case 'privacy':chooseSarvam(x);return render()
  case 'smartSearch':return smartSearch(val('find'))
  case 'sendBrief':return updateJob('message',{text:$('brief').textContent.slice(0,270)})
- case 'askWork':{const r=await askAI('assist',{job:current,lang:langCodes[lang]});if($('brief'))$('brief').textContent=r.answer;return}
+ case 'askWork':{if(aiMode()!=='allow')return toast(t('Use the work summary or enable Sarvam in Account.|పని వివరాలు చూడండి లేదా ఖాతాలో సార్వమ్ ఆన్ చేయండి.|काम का सारांश देखें या खाते से सार्वम चालू करें।'));const r=await askAI('assist',{job:current,lang:langCodes[lang]});if($('brief'))$('brief').textContent=r.answer;return}
  case 'dialWeb':return callStart(x)
  case 'pickUp':return callStart(x,rings.find(y=>y.job===x))
  case 'declineRing':{const incoming=rings.find(y=>y.job===x);if(incoming)await wire('signal',{act:'hangup',id:x,room:incoming.room});rings=[];paintCalls();return}

@@ -3,6 +3,7 @@ const endpoint='https://gramsetu-ai-admin-private.onrender.com'
 const peerOptions={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}}
 const stamp=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
 const sessionName='gs5.'+ROLE+'.session'
+let profileTicket=null,finishingSession=false,googleLibrary=null,googleFor=null
 let session='',nextView='',rings=[],polling=false,online=null,authState='password',customerEmail='',challenge=null,authNote='',loadingAccount=false
 try{session=sessionStorage.getItem(sessionName)||''}catch{}
 function remember(token){
@@ -15,6 +16,9 @@ function status(ok){
  if(el)el.textContent=ok===null?t('Connecting…|కలుస్తోంది…|जुड़ रहा है…'):ok?t('Connected|కలిసింది|जुड़ा'):t('Reconnecting…|మళ్లీ కలుస్తోంది|फिर जुड़ रहा है…')
 }
 const authError={
+ profileExpired:'This sign-in expired. Choose your Google account again.|సమయం ముగిసింది. Google ఖాతాను మళ్లీ ఎంచుకోండి.|समय समाप्त हो गया। अपना Google खाता फिर चुनें।',
+ googleFailed:'Google could not verify this sign-in. Choose your account again.|Google సైన్ ఇన్ మళ్లీ ప్రయత్నించండి.|Google से फिर साइन इन करें।',
+ googleLoad:'Google sign-in could not load. Retry or check whether your browser is blocking Google sign-in.|Google సైన్ ఇన్ లోడ్ కాలేదు. మళ్లీ ప్రయత్నించండి.|Google साइन इन लोड नहीं हुआ। फिर कोशिश करें।',
  oauthFormat:'Enter the public web client ID ending in .apps.googleusercontent.com',
  credentials:'Check your email and password or sign in again.|ఈమెయిల్, పాస్‌వర్డ్ చూడండి.|ईमेल और पासवर्ड जाँचें।',
  mobile:'Enter a 10-digit Indian mobile number.|పది అంకెల మొబైల్ నంబర్ ఇవ్వండి.|10 अंक का मोबाइल नंबर भरें।',
@@ -88,74 +92,127 @@ async function change(command){
  pendingMove=null;return r
 }
 function isAuth(){return screen==='signin'||(!customer&&!me)}
+function showAuthNote(text){
+ authNote=text
+ if($('authNote'))$('authNote').textContent=text
+}
+function loadGoogle(){
+ if(window.google?.accounts?.id)return Promise.resolve()
+ if(!googleLibrary)googleLibrary=new Promise((ok,no)=>{
+  const script=document.createElement('script')
+  const fail=()=>{clearTimeout(wait);script.remove();googleLibrary=null;no(Error('googleLoad'))}
+  const wait=setTimeout(fail,14000)
+  script.src='https://accounts.google.com/gsi/client';script.async=true
+  script.onerror=fail
+  script.onload=()=>{clearTimeout(wait);if(window.google?.accounts?.id)ok();else fail()}
+  document.head.append(script)
+ })
+ return googleLibrary
+}
 async function getLogin(){
- if(loadingAccount||admin)return
+ if(loadingAccount||admin||profileTicket||finishingSession||!isAuth())return
  loadingAccount=true
  try{
   const options=await wire('config')
-  if(!isAuth())return
+  if(!isAuth()||profileTicket||finishingSession)return
   challenge=options
+  if(challenge.client)authState='password'
+  render()
   if(challenge.client){
-   authState='password'
-   const number=val('accountPhone')
-   render()
-   if(number&&$('accountPhone'))$('accountPhone').value=number
-   if(!window.google?.accounts){
-    await new Promise((ok,no)=>{
-     const script=document.createElement('script')
-     script.src='https://accounts.google.com/gsi/client';script.async=true
-     script.onload=ok;script.onerror=no;document.head.append(script)
-    })
-    if(isAuth())showGoogle()
-   }
-  }else if($('googleBtn'))render()
-  else if($('refreshAccount'))$('refreshAccount').hidden=true
- }catch{
-  authNote=t(authError.offline)
-  if(isAuth()){
-   if(challenge?.client){if($('authNote'))$('authNote').textContent=authNote}
-   else render()
+   await loadGoogle()
+   if(isAuth()&&challenge===options)showGoogle()
   }
- }
- finally{loadingAccount=false}
+ }catch(err){
+  if(isAuth()&&!profileTicket&&!finishingSession){
+   const message=t(err.message==='googleLoad'?authError.googleLoad:authError.offline)
+   if(!challenge){authNote=message;render()}
+   else{showAuthNote(message);if($('googleBtn'))$('googleBtn').replaceChildren()}
+  }
+ }finally{loadingAccount=false}
 }
 function showGoogle(){
- const el=$('googleBtn')
- if(!el||!challenge?.client||!window.google?.accounts)return
- google.accounts.id.initialize({client_id:challenge.client,nonce:challenge.nonce,auto_select:false,callback:res=>run(()=>signIn(res.credential))})
- google.accounts.id.renderButton(el,{type:'standard',theme:'outline',size:'large',width:Math.min(el.clientWidth||300,350),locale:langCodes[lang]})
-}
-async function signIn(credential){
- const method=credential?'google':authState==='create'?'create':'password'
- const phone=val('accountPhone')
- customerEmail=val('accountEmail')
- if((credential||method==='create')&&!/^(?:\+?91)?[6-9]\d{9}$/.test(phone.replace(/[\s-]/g,''))){authNote=t(authError.mobile);if($('authNote'))$('authNote').textContent=authNote;$('accountPhone')?.focus();return}
- const send=credential?{phone,method,credential,challenge:challenge?.challenge}:
-  {email:customerEmail,phone,password:$('accountPassword')?.value,method,newPassword:$('newPassword')?.value}
- if($('authNote'))$('authNote').textContent=t('Signing in…|వేచి ఉండండి…|साइन इन हो रहा है…')
+ const el=$('googleBtn'),options=challenge
+ if(!el||el.dataset.ready||!options?.client||!window.google?.accounts?.id)return
  try{
-  const r=await wire('signin',send)
-  if(!admin)remember(r.token)
-  await api('sync')
+  if(googleFor!==options){
+   google.accounts.id.initialize({client_id:options.client,nonce:options.nonce,auto_select:false,callback:res=>{
+    if(!isAuth()||profileTicket||finishingSession||challenge!==options)return
+    if(!res?.credential){showAuthNote(t(authError.googleFailed));return}
+    run(()=>signIn(res.credential))
+   }})
+   googleFor=options
+  }
+  el.replaceChildren()
+  google.accounts.id.renderButton(el,{type:'standard',theme:'outline',size:'large',width:Math.min(Math.floor(el.clientWidth)||260,350),locale:langCodes[lang]})
+  el.dataset.ready='yes'
+ }catch{showAuthNote(t(authError.googleLoad))}
+}
+function resetLogin(){
+ profileTicket=null;finishingSession=false;authState='password';challenge=null;authNote=''
+}
+async function retryLogin(note=''){
+ if(finishingSession)return finishSignIn()
+ resetLogin();authNote=note;render();await getLogin()
+}
+async function finishSignIn(){
+ finishingSession=true
+ try{
+  const result=await wire('sync')
+  if(!result.me?.signedIn||!result.view)throw Error('locked')
+  take(result)
   const picked=active
   readAddresses()
   if(customer&&picked){
    active=picked
    save(ROLE+'.visitor.places',[])
    saved=[picked,...saved.filter(a=>a.key!==picked.key)].slice(0,15);save(key(),saved)
+   active.area=align(active)?.id||''
   }
-  if(customer&&active&&!area(active.area))active.area=align({...active,name:tIndex(active.name)})?.id||''
-  authNote='';authState='password';challenge=null
-  const dest=nextView||landing;nextView='';navigate(dest)
+  resetLogin()
+  const dest=nextView&&nextView!=='signin'?nextView:landing
+  nextView='';navigate(dest)
+  toast(t('Signed in successfully|సైన్ ఇన్ అయ్యారు|साइन इन हो गया'))
  }catch(err){
-  authNote=t(authError[err.message]||authError.credentials)
-  if(err.message==='rotate'){authState='rotate';render();$('accountPassword')?.focus()}
-  else if($('authNote'))$('authNote').textContent=authNote
-  if(credential){challenge=null;await getLogin()}
+  if(err.message==='locked'){
+   remember('');finishingSession=false;return retryLogin(t(authError.locked))
+  }
+  authNote=t('Signed in. Could not load your account. Retry here.|సైన్ ఇన్ అయ్యారు. ఖాతా కోసం మళ్లీ ప్రయత్నించండి.|साइन इन हुआ। खाता खोलने के लिए फिर कोशिश करें।')
+  render()
  }
 }
+async function signIn(credential){
+ if(finishingSession)return finishSignIn()
+ const method=profileTicket?'finishGoogle':credential?'google':authState==='create'?'create':'password'
+ const phone=GS.mobileNumber(val('accountPhone'))
+ customerEmail=val('accountEmail')
+ if(['finishGoogle','create'].includes(method)&&!phone){
+  showAuthNote(t(authError.mobile))
+  $('accountPhone')?.setAttribute('aria-invalid','true');$('accountPhone')?.focus();return
+ }
+ const send=profileTicket?{phone,method,pending:profileTicket.pending}:credential?{method,credential,challenge:challenge?.challenge}:
+  {email:customerEmail,phone,password:$('accountPassword')?.value,method,newPassword:$('newPassword')?.value}
+ showAuthNote(t('Signing in…|వేచి ఉండండి…|साइन इन हो रहा है…'))
+ document.querySelector('.authSheet')?.setAttribute('aria-busy','true')
+ try{
+  const r=await wire('signin',send)
+  if(r.needsMobile&&r.pending){
+   profileTicket={pending:r.pending,expires:r.expires}
+   challenge=null;authNote='';render()
+   $('accountPhone')?.focus();return
+  }
+  clearSarvamChoice()
+  if(!admin){if(!r.token)throw Error('credentials');remember(r.token)}
+  profileTicket=null;challenge=null
+  return await finishSignIn()
+ }catch(err){
+  const note=t(credential&&err.message==='credentials'?authError.googleFailed:authError[err.message]||authError.credentials)
+  if(credential||err.message==='profileExpired')return retryLogin(note)
+  showAuthNote(note)
+  if(err.message==='rotate'){authState='rotate';render();$('accountPassword')?.focus()}
+ }finally{document.querySelector('.authSheet')?.removeAttribute('aria-busy')}
+}
 function expireAccount(){
- remember('');nextView='';challenge=null;configPage=null;authState='password';authNote=t(authError.locked)
+ clearSarvamChoice();resetLogin();remember('');nextView='';challenge=null;configPage=null;authState='password';authNote=t(authError.locked)
  active=null;saved=[];resetBasket();pendingMove=null;rings=[];callReady=false
  d={rev:-1,places:[],listings:[],blocks:[],jobs:[],events:[]}
  me=customer?{role:ROLE,signedIn:false,id:'visitor'}:null
@@ -163,7 +220,7 @@ function expireAccount(){
 }
 async function disconnect(){
  if(live)await hangup()
- await wire('logout');remember('');location.replace('/')
+ await wire('logout');clearSarvamChoice();remember('');location.replace('/')
 }
 async function boot(){
  if(location.hash)history.replaceState(null,'',location.pathname+location.search)
@@ -172,14 +229,17 @@ async function boot(){
   readAddresses();render()
  }else{render();if(!admin)getLogin()}
  try{
-  await api('sync')
+  const initialSession=session,r=await wire('sync')
+  if(session!==initialSession||netBusy&&isAuth()||me?.signedIn&&!r.me?.signedIn)return
+  take(r)
   if(customer&&(me.signedIn||!active))readAddresses()
   if(!customer&&me.signedIn)screen=landing
-  if(isAuth()&&customer)return
+  if(isAuth()&&customer&&!me?.signedIn)return
+  if(screen==='signin'&&me?.signedIn){screen=nextView||landing;nextView='';resetLogin()}
   if(!document.querySelector('main input:focus,main textarea:focus')&&(customer||me?.signedIn))render()
  }catch(err){
   if(err.message==='locked'){
-   if(me?.signedIn||netBusy)return
+   if(me?.signedIn||netBusy||finishingSession)return
    remember('')
    if(customer){await api('sync').catch(()=>{});if(!isAuth())render()}
    // Keep any email, password or mobile number entered while the service was waking.
@@ -188,7 +248,7 @@ async function boot(){
  }
 }
 async function refreshDesk(){
- if(netBusy||polling||document.hidden)return
+ if(netBusy||polling||document.hidden||recorder||$('sarvamChoice'))return
  if(!me||isAuth()){
   if(online===false&&navigator.onLine&&!loadingAccount){
    polling=true

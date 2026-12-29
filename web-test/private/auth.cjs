@@ -15,8 +15,8 @@ async function valid(pass,encoded){
  return !!encoded&&encoded.length===other.length&&timingSafeEqual(Buffer.from(encoded),Buffer.from(other))
 }
 function normalizeMobile(x){
- const phone=String(x||'').replace(/[\s()-]/g,'').replace(/^(?:\+91|91)(?=\d{10}$)/,'')
- check(/^[6-9]\d{9}$/.test(phone),'mobile')
+ const phone=require('../src/core.js').mobileNumber(x)
+ check(phone,'mobile')
  return phone
 }
 function accounts(store,env,verify=googleIdentity){
@@ -34,16 +34,34 @@ function accounts(store,env,verify=googleIdentity){
   working++
   try{
    let user
-   if(b.method==='google'){
-    check(!admin&&client&&typeof b.challenge==='string','disabled')
-    const ch=await store.consume(b.challenge)
-    check(ch&&ch.role===role&&ch.expires>now,'credentials')
-    let identity
-    try{identity=(await verify(b.credential,client,ch.nonce,'')).subject}catch{throw Error('credentials')}
-    check(identity,'credentials')
-    const account=role+':google:'+identity
-    user=await store.find(account)
-    if(!user)user=await store.create({id:random(),role,identity:account,mobile:normalizeMobile(b.phone)})||await store.find(account)
+   if(b.method==='google'||b.method==='finishGoogle'){
+    check(!admin&&client,'disabled')
+    // A Google result is used once. A first-time account may only finish the
+    // role and subject already verified by this server, for this client ID.
+    const purpose='profile:'+role+':'+digest(client)
+    let account,phone
+    if(b.method==='google'){
+     check(typeof b.challenge==='string'&&/^[a-f0-9]{64}$/.test(b.challenge),'credentials')
+     const ch=await store.consume(b.challenge)
+     check(ch&&ch.role===role&&ch.expires>now,'credentials')
+     let identity
+     try{identity=(await verify(b.credential,client,ch.nonce,'')).subject}catch{throw Error('credentials')}
+     check(identity,'credentials')
+     account=role+':google:'+identity
+     user=await store.find(account)
+     if(!user&&!b.phone){
+      const pending=random(),expires=Date.now()+600000
+      await store.challenge(pending,purpose,account,expires)
+      return {needsMobile:true,pending,expires}
+     }
+    }else{
+     phone=normalizeMobile(b.phone)
+     check(typeof b.pending==='string'&&/^[a-f0-9]{64}$/.test(b.pending),'credentials')
+     const pending=await store.consume(b.pending)
+     check(pending&&pending.role===purpose&&pending.expires>now&&pending.nonce.startsWith(role+':google:'),'profileExpired')
+     account=pending.nonce
+    }
+    if(!user)user=await store.create({id:random(),role,identity:account,mobile:phone||normalizeMobile(b.phone)})||await store.find(account)
    }else{
     check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&email.length<=254,'credentials')
     const identity=admin?'owner:'+accountHash:role+':email:'+hash(email)

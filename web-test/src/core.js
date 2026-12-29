@@ -75,6 +75,11 @@ function initial(){
 const centres={kad:[16.3098,77.9734],wana:[16.3618,78.0611],gop:[16.3966,78.149],edu:[16.35781,78.17431],kot:[16.377589,77.939554],peb:[16.2167,77.9833],app:[16.29394,77.89663],nag:[16.37,78.30]}
 const aliases={wana:'Wanaparthi|Vanaparthy|Vanaparthi|Wanaparty|वनपर्थी|वानापर्थी|వనపర్థి',gop:'Gopalpeta|Gopal Pet',edu:'Yedutla',peb:'Pebber|Pebbair',nag:'Nagapur',kot:'Kotta Kota'}
 const digits=s=>String(s||'').replace(/[०-९౦-౯]/g,v=>String(v.charCodeAt(0)-(v<'౦'?2406:3174)))
+function mobileNumber(value){
+ if(typeof value!=='string'||value.length>40)return ''
+ const n=digits(value.normalize('NFKC')).replace(/[\s().-]/g,'').replace(/^(?:\+91|0091|91|0)(?=\d{10}$)/,'')
+ return /^[6-9]\d{9}$/.test(n)?n:''
+}
 const norm=s=>digits(s).normalize('NFKC').toLowerCase().split('|')[0].replace(/\s*\([^)]*\)\s*$|\s+[hbs]\.?\s*o\.?\s*$/g,'').replace(/[^\p{L}\p{M}\p{N}]/gu,'')
 const names=p=>(p.name+'|'+(aliases[p.id]||'')).split('|').map(norm).filter(Boolean)
 function resolve(d,x){
@@ -290,7 +295,7 @@ function view(d,u,delta=false){
  const blocks=(d.blocks||d.jobs).filter(blocking).filter(j=>!staff||j.worker===uid).map(({worker,date,hour,end,state,id,held})=>({worker,date,hour,end,state:state==='hold'?held:state,id}))
  return {rev:d.rev,jobs,places:delta?[]:d.places.filter(p=>!p.requested||admin||p.creator===uid||p.requesters?.includes(uid)).map(p=>{let x={...p};delete x.creator;delete x.requesters;if(!u.signedIn||p.ashaUntil<Date.now()){x.asha='';x.ashaPhone=''}return x}),listings,blocks,events:admin?d.events.slice(-50):[]}
 }
-return {fallback,blocking,execute:main,resolve,norm,names,digits,point,distance,nearby,catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,options,apply,view,phoneRE,activeContact}
+return {mobileNumber,fallback,blocking,execute:main,resolve,norm,names,digits,point,distance,nearby,catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,options,apply,view,phoneRE,activeContact}
 })()
 if(typeof module!=='undefined')module.exports=GS
 

@@ -448,9 +448,15 @@ async function submit(k,x){
  case 'assisted':{await api('call',{id:j.id,rev:j.rev,consent:checked('callOK'),lang:langCodes[lang]});return toast(t('Call requested. Connection unconfirmed.|కాల్ కోరారు. కలిసిందో తెలియదు.|कॉल का अनुरोध भेजा। कनेक्शन की पुष्टि बाकी।'))}
  }
 }
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(b)run(()=>action(b.dataset.act,b.dataset.arg))})
-document.addEventListener('submit',ev=>{ev.preventDefault();let b=ev.target;run(()=>submit(b.dataset.submit,b.dataset.arg))})
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(b)invokeTool(b,b.dataset.act,()=>action(b.dataset.act,b.dataset.arg))})
+document.addEventListener('submit',ev=>{ev.preventDefault();let b=ev.target;invokeTool(b,b.dataset.submit,()=>submit(b.dataset.submit,b.dataset.arg))})
 document.addEventListener('input',ev=>{let el=ev.target
+ if(el.id==='accountPhone'){
+  const local=GS.mobileNumber(el.value)
+  if(local&&el.value!==local)el.value=local
+  el.removeAttribute('aria-invalid')
+  if($('authNote')?.textContent===t(authError.mobile))showAuthNote('')
+ }
  if(el.id==='radius')updateRoutes(true)
  if(el.id==='pin'||el.id==='basePin')el.value=GS.digits(el.value)
  if(el.id==='guideFind'){guideSearch=el.value;$('paths').innerHTML=guideCards()}
@@ -464,7 +470,17 @@ document.addEventListener('change',ev=>{
  if(el.id==='delivery'){delivery=el.value;return render()}
  if(el.id==='listService'){editor.filter=el.value;return render()}
  if(el.dataset.guide)save('guide'+el.id,el.checked)
- if(el.id==='lang'){if(screen==='detail')keepScope();keepPlace();if(screen==='checkout')preserveBook();lang=+el.value;save('lang',lang);render()}
+ if(el.id==='lang'){
+  cancelAudio?.()
+  const fields=['accountPhone','accountEmail','question','intent','find','lookup'].filter(id=>$(id)).map(id=>[id,$(id).value])
+  if(screen==='detail')keepScope()
+  keepPlace();if(screen==='checkout')preserveBook()
+  lang=+el.value;save('lang',lang);render()
+  for(const [id,value] of fields)if($(id)){
+   $(id).value=value
+   if(value&&(id==='find'||id==='lookup'))$(id).dispatchEvent(new Event('input',{bubbles:true}))
+  }
+ }
  if(el.id==='other'&&$('agreeWrap')){$('agreeWrap').hidden=!el.checked;$('consent').checked=false}
  if(el.id==='svc'||el.id==='base'){let s=GS.item(val('svc'));$('ranges').innerHTML=rangeChecks({base:val('base'),service:s.id});if(el.id==='svc'){$('price').value=s.rate;$('unit').textContent=unit(s.id)}}
 })

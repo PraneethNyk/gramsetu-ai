@@ -20,13 +20,45 @@ async function main(){
   await assert.rejects(validate(issue(nonce,value),client,nonce),/identity/)
  }
  console.log('PASS local signed identity fixture, audience, email, expiry and nonce checks')
- const db=await fixture({client,identity:async (value,aud,nonce)=>validate(issue(value),aud,nonce)})
+ const calls=[]
+ const request=async url=>{
+  if(!url.startsWith('https://api.sarvam.ai/'))return new Response('',{status:503})
+  calls.push(url.split('/').pop())
+  if(url.endsWith('speech-to-text'))return Response.json({transcript:'plumber'})
+  if(url.endsWith('text-to-speech'))return Response.json({audios:['YWJj']})
+  return Response.json({choices:[{message:{content:'Read the official notice.'}}]})
+ }
+ const db=await fixture({client,request,identity:async (value,aud,nonce)=>validate(issue(value),aud,nonce)})
  const browser=await chromium.launch({executablePath:process.env.GS_CHROME||'/usr/bin/google-chrome'})
  try{
   for(const role of ['customer','provider']){
-   const page=await browser.newPage({viewport:{width:360,height:740},ignoreHTTPSErrors:true})
+   const page=await browser.newPage({viewport:{width:360,height:740},colorScheme:'dark',isMobile:true,hasTouch:true,ignoreHTTPSErrors:true})
    page.setDefaultTimeout(12000)
-   const errors=[]
+   const errors=[],dialogs=[]
+   page.on('dialog',async d=>{dialogs.push(d.type());await d.dismiss()})
+   await page.addInitScript(()=>{
+    window.Audio=class{async play(){}pause(){}}
+    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}})
+    window.MediaRecorder=class {
+     start(){this.state='recording';this.mimeType='audio/webm'}
+     stop(){this.state='inactive';this.ondataavailable({data:new Blob(['fixture'])});this.onstop()}
+    }
+   })
+   const photo=async name=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+role+'-'+name+'.png'})}
+   const idle=async()=>page.waitForFunction(()=>!netBusy)
+   const keyboard=async id=>{
+    await page.focus('#'+id)
+    await page.setViewportSize({width:360,height:342})
+    await page.waitForFunction(id=>{
+     const el=document.getElementById(id),r=el.getBoundingClientRect()
+     return document.documentElement.classList.contains('typing')&&r.top>=0&&r.bottom<=innerHeight&&el.form.querySelector('button.primary').getBoundingClientRect().bottom<=innerHeight
+    },id)
+    assert.equal(await page.locator('#'+id).evaluate(el=>getComputedStyle(el).webkitTextFillColor),'rgb(18, 53, 44)')
+    assert.equal(await page.locator('.bar:visible').count(),0)
+    await photo(id)
+    await page.setViewportSize({width:360,height:740})
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('typing'))
+   }
    page.on('pageerror',e=>errors.push(e.name))
    await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:`
    let cfg
@@ -41,19 +73,112 @@ async function main(){
     await page.locator('[data-act=signIn]').first().click()
    }
    await page.locator('#localIdentity').waitFor()
-   assert.equal(await page.locator('[data-act=authMode]').count(),0)
+   assert.equal(await page.locator('[data-act=authMode], #accountPhone').count(),0)
+   await photo('start')
    await page.click('#localIdentity')
-   await page.waitForFunction(()=>document.activeElement.id==='accountPhone')
-   await page.fill('#accountPhone','9000000000')
-   await page.click('#localIdentity')
-   await page.waitForFunction(()=>me?.signedIn)
+   await page.waitForFunction(()=>document.activeElement.id==='accountPhone'&&!netBusy)
+   assert.equal(await page.locator('#localIdentity').count(),0)
+   await page.fill('#accountPhone','900')
+   const finish='form[data-submit=account] button.primary'
+   await page.click(finish)
+   await page.locator('#accountPhone[aria-invalid=true]').waitFor()
+   assert.equal(await page.inputValue('#accountPhone'),'900')
+   await page.fill('#accountPhone','+91 90000 00000')
+   assert.equal(await page.inputValue('#accountPhone'),'9000000000')
+   await page.selectOption('#lang','1')
+   assert.equal(await page.inputValue('#accountPhone'),'9000000000')
+   await page.selectOption('#lang','0')
+   await keyboard('accountPhone')
+   await photo('mobile')
+   if(role==='customer'){
+    // Drop only the first account refresh after the server creates the session.
+    await page.evaluate(()=>{
+     const original=window.fetch
+     window.fetch=(url,...args)=>{
+      if(String(url).endsWith('/api/sync')){
+       window.fetch=original
+       return Promise.reject(new TypeError('simulated interruption'))
+      }
+      return original(url,...args)
+     }
+    })
+   }
+   await page.click(finish)
+   if(role==='customer'){
+    await page.waitForFunction(()=>finishingSession&&!netBusy)
+    assert.equal(await page.locator('#localIdentity,#accountPhone').count(),0)
+    await page.click('[data-act=retryLogin]')
+    console.log('PASS interrupted sign-in refresh retries with existing session')
+   }
+   await page.waitForFunction(()=>me?.signedIn&&!isAuth()&&!netBusy)
+   assert.equal(await page.locator('.authSheet').count(),0)
+   console.log('PASS Google-first enrolment, validation retry, mobile keyboard and dark OS preference',role)
    await page.reload()
-   await page.waitForFunction(()=>me?.signedIn)
+   await page.waitForFunction(()=>me?.signedIn&&callReady&&!isAuth())
+   if(role==='customer'){
+    await page.click('[data-act=pickArea][data-arg=wana]')
+    await page.fill('#landmark','Community centre')
+    await page.click('form[data-submit=address] button.primary')
+    await page.waitForFunction(()=>active?.area==='wana'&&!netBusy)
+    await page.click('.bar [data-arg=guide]')
+    await page.click('[data-act=lesson][data-arg=ssc]')
+    await idle()
+    await page.fill('#question','How should I prepare?')
+    await keyboard('question')
+    // Simulate browsers where the keyboard shrinks only visualViewport.
+    await page.evaluate(()=>{
+     Object.defineProperty(visualViewport,'height',{value:315,configurable:true})
+     visualViewport.dispatchEvent(new Event('resize'))
+    })
+    await page.waitForFunction(()=>document.documentElement.classList.contains('typing')&&document.getElementById('question').getBoundingClientRect().top>=0&&document.querySelector('form[data-submit=guideAsk] button.primary').getBoundingClientRect().bottom<=315)
+    await page.evaluate(()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))})
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('typing'))
+    const explain='form[data-submit=guideAsk] button.primary'
+    await page.click(explain)
+    await page.locator('#shareOnce').waitFor()
+    assert.deepEqual(calls,[])
+    await photo('sharing')
+    await page.click('#shareOnce')
+    await page.waitForFunction(()=>document.getElementById('response')?.textContent==='Read the official notice.'&&!netBusy)
+    await page.fill('#question','What do I check first?')
+    await page.click(explain);await idle()
+    await page.click('[data-act=listenGuide]');await idle()
+    assert.deepEqual(calls,['completions','completions','text-to-speech'])
+    await page.reload()
+    await page.waitForFunction(()=>me?.signedIn&&callReady&&active?.area==='wana')
+    await page.click('[data-act=sarvamMic]')
+    await page.click('[data-act=cancelRecording]')
+    await idle()
+    assert.equal(calls.length,3)
+    for(let i=0;i<2;i++){
+     await page.fill('#find','')
+     await page.click('[data-act=sarvamMic]')
+     await page.click('[data-act=endRecording]')
+     await page.waitForFunction(()=>document.getElementById('find')?.value==='plumber')
+    }
+    assert.deepEqual(calls.slice(3),['speech-to-text','speech-to-text'])
+    await page.click('.bar [data-arg=more]')
+    await page.click('[data-act=privacy]')
+    assert.equal(await page.evaluate(()=>aiMode()),'off')
+    await page.click('.bar [data-arg=guide]')
+    await page.click('[data-act=lesson][data-arg=ssc]');await idle()
+    await page.click(explain);await idle()
+    assert.equal(calls.length,5)
+    assert.equal(await page.locator('#sarvamChoice').count(),0)
+    assert((await page.innerText('#response')).length>0)
+    console.log('PASS one inline choice, repeated text, playback, discarded and repeated voice, reload, opt-out and local fallback (simulated)')
+   }
    // Revoke the server session, then simulate an ordinary foreground refresh.
    await page.evaluate(async()=>{await wire('logout');await refreshDesk()})
    await page.locator('#localIdentity').waitFor()
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem(sarvamPreference)),null)
+   await page.click('#localIdentity')
+   await page.waitForFunction(()=>me?.signedIn&&!isAuth()&&!netBusy)
+   assert.equal(await page.locator('#accountPhone,.authSheet').count(),0)
+   assert.equal(await page.evaluate(()=>aiMode()),'')
    assert.deepEqual(errors,[])
-   console.log('PASS simulated Google UI, mandatory mobile, session and expiry',role)
+   assert.deepEqual(dialogs,[])
+   console.log('PASS simulated Google UI, persisted session, revocation, one-step return and zero dialogs',role)
    await page.close()
   }
  }finally{await browser.close();await db.close()}

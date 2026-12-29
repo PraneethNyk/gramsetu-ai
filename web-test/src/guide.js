@@ -44,8 +44,12 @@ function lessonUI(){
  '<p id="response">'+e(guideResponse)+'</p>'+btn('listenGuide',icon('voice')+t('Listen|వినండి|सुनें')))
 }
 async function guideAsk(){
+ $('question')?.blur()
  let question=val('question')||$('intent').selectedOptions[0].textContent
  guideResponse=t(paths[guideTopic][val('intent')])
- if(callReady)try{if(!me?.signedIn)return gate('lesson');guideResponse=(await askAI('assist',{topic:guideTopic,lang:langCodes[lang],question})).answer}catch{guideResponse=t('Built-in guide · |స్థానిక సహాయం • |स्थानीय मदद • ')+guideResponse}
- if($('response'))$('response').textContent=guideResponse
+ if(aiMode()==='allow')try{if(!me?.signedIn)return gate('lesson');guideResponse=(await askAI('assist',{topic:guideTopic,lang:langCodes[lang],question})).answer}catch{guideResponse=t('Built-in guide · |స్థానిక సహాయం • |स्थानीय मदद • ')+guideResponse}
+ if($('response')){
+  $('response').textContent=guideResponse
+  $('response').scrollIntoView({block:'nearest',behavior:'instant'})
+ }
 }

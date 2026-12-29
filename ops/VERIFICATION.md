@@ -4,6 +4,12 @@
 
 [Application revision](https://github.com/PraneethNyk/gramsetu-ai/commit/e2cb7f091eea9076d141c67542327238bfc85b2065d8c19538e0e5fc96ce51a6) · [Exact release CI](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52461510245) · [Benchmark records](benchmarks.json) · [Operations](OPERATIONS.md) · [Latest hosted checks](https://github.com/PraneethNyk/gramsetu-ai/actions/workflows/role-live.yml)
 
+## Mobile usability update
+
+The updated `web-test/google-ui.cjs` ran on local Chromium with isolated PostgreSQL and simulated Google and Sarvam services. With the OS dark preference enabled, a 360 × 740 viewport was reduced to 360 × 342. Both the focused number or question and its submit action stayed visible. A separate visual viewport override exercised keyboard overlay handling. Text rendered in dark green on white. Registration recovered from an invalid number and a dropped account refresh. Customer and Provider could both return via Google without re-entering a mobile number.
+
+The browser exercised two questions, read-aloud, one discarded recording, two simulated transcriptions, reload, opt-out and built-in guidance. The server received no AI traffic before the inline choice or after opt-out. The tested sequence raised zero native dialogs. A browser may still ask for microphone access on a physical device. No real Google identity, model credits, microphone hardware or Android Brave keyboard were used. The measurements below are for the preceding release.
+
 ## What was verified
 
 | Check | Observed evidence |

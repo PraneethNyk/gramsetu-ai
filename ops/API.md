@@ -9,7 +9,7 @@ Use POST JSON on the routes below unless marked GET. Every POST must have a reco
 | GET /livez | API or Provider | Process liveness |
 | GET /healthz | API or Provider | Readiness and role header, API checks PostgreSQL |
 | /api/config | Customer or Provider, empty object | Public Web client ID if enabled, one-use challenge and nonce |
-| /api/signin | Google method, credential, challenge and phone, or password method with email and password | Session, expiry and staff cookie where applicable |
+| /api/signin | `google` with credential and challenge, `finishGoogle` with pending and phone, or `password` with email and password | One-time profile continuation for a new Google identity, otherwise session and expiry. Staff receive a cookie |
 | /api/logout | Current session | Revokes that session |
 | /api/sync | Guest Customer or authorized member, optional area, rev and catalog | Account, incoming call prompts, AI flag and role-filtered view if changed |
 | /api/events | Same gate as sync, area and rev | Fetch-based event stream carrying revision numbers, no profiles or addresses |
@@ -22,10 +22,14 @@ Use POST JSON on the routes below unless marked GET. Every POST must have a reco
 | /api/settings | Admin only, empty object or save payload | Client ID, integration presence, daily cap, estimated aggregate spend on read |
 | /api/metrics | Admin only | Per-process request counters, recent non-AI p95, error rate and connected streams |
 
+## AI privacy
+
+The first requested AI action offers a choice inside the page. The decision stays in session storage for that role and user, with a memory fallback. Signed-out clients and users who declined sharing do not send AI requests. Each AI route independently requires a valid session and `consent: true`. Changing the decision in Account, signing out or expiring the session stops future sharing. Discarding a recording before transcription stops the microphone without uploading it.
+
 ## Client sequence
 
 1. Load a view with `{"area":"wana"}` or an empty object for first browse. Keep the returned rev and catalog with the current role and address only. For a changed address omit both. Merge partial views if unchanged listings and places are omitted. A response with no view retains the last state.
-2. Sign in when needed. With Google pass the returned nonce to Google Identity Services, then send the ID credential and its server challenge with the Indian mobile number. The server checks signature, audience, issuer, nonce, verified email and time. New password accounts use method `create` only if Google is disabled. Admin first use can return `rotate`, requiring a newPassword of at least 12 characters alongside the private setup password. Admin expires in eight hours. Other sessions last seven days. Phone format validation is not SMS verification.
+2. Sign in when needed. With Google pass the returned nonce to Google Identity Services, then send the ID credential with its server challenge. The server checks signature, audience, issuer, nonce, verified email and time. Returning role accounts get a session immediately. A new account receives `needsMobile`, `pending` and `expires` in epoch milliseconds. Keep `pending` in memory. It grants no session access. POST `method: finishGoogle`, `pending` and an Indian mobile number to the same endpoint within ten minutes. A format error leaves the continuation usable. A valid submission consumes it atomically for that role, verified subject and client ID. Restart Google on `profileExpired`. Older clients may still include the phone with `google`. New password accounts use method `create` only if Google is disabled. Admin first use can return `rotate`, requiring a newPassword of at least 12 characters alongside the private setup password. Admin expires in eight hours. Other sessions last seven days. Phone format validation is not SMS verification.
 3. Subscribe to changes and refresh by sync. Never infer rights from a revision. Streams reconnect after four minutes. Clients can fall back to periodic sync.
 4. For a mutation generate a new cryptographically random key, 16–80 alphanumeric characters or hyphens. Retry identical payloads with the same key. Reuse for a different command is rejected. Replay entries are eligible for removal after seven days.
 5. Re-read the current job before acting. Post-booking transitions require the job’s own rev, separate from the marketplace revision. A changed total requires explicit customer agreement. Printed examples below omit outer keys and account data.
