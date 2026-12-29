@@ -32,19 +32,27 @@ async function main() {
     ['hi', 'मुझे खेत की जुताई के लिए ट्रैक्टर चाहिए।']
   ]
   try {
+    const failures = []
     for (const [lang, text] of phrases) {
-      const context = {lang, consent: true}
-      const spoken = await assistant.handle('speak', {...context, text}, user, db)
-      const mp3 = join(tmp, lang + '.mp3')
-      const wav = join(tmp, lang + '.wav')
-      await fs.writeFile(mp3, Buffer.from(spoken.audio, 'base64'))
-      execFileSync('ffmpeg', ['-loglevel', 'error', '-i', mp3, '-ar', '16000', '-ac', '1', wav], {stdio: 'ignore'})
-      const audio = (await fs.readFile(wav)).toString('base64')
-      const {transcript} = await assistant.handle('transcribe', {...context, audio, type: 'audio/wav'}, user, db)
-      const match = await assistant.handle('assist', {...context, task: 'match', text: transcript}, user, db)
-      assert.equal(match.service, 'tractor', 'The synthetic request did not match tractor for ' + lang)
-      console.log('PASS', lang + '-IN', 'playable Bulbul v3 audio, Saaras v4 transcript and Sarvam 105B tractor match')
+      try {
+        const context = {lang, consent: true}
+        const spoken = await assistant.handle('speak', {...context, text}, user, db)
+        const mp3 = join(tmp, lang + '.mp3')
+        const wav = join(tmp, lang + '.wav')
+        await fs.writeFile(mp3, Buffer.from(spoken.audio, 'base64'))
+        execFileSync('ffmpeg', ['-loglevel', 'error', '-i', mp3, '-ar', '16000', '-ac', '1', wav], {stdio: 'ignore'})
+        const audio = (await fs.readFile(wav)).toString('base64')
+        const {transcript} = await assistant.handle('transcribe', {...context, audio, type: 'audio/wav'}, user, db)
+        const match = await assistant.handle('assist', {...context, task: 'match', text: transcript}, user, db)
+        console.log(lang + '-IN', 'synthetic transcript', JSON.stringify(transcript), 'match', match.service || '(none)')
+        assert.equal(match.service, 'tractor', 'The synthetic request did not match tractor for ' + lang)
+        console.log('PASS', lang + '-IN', 'playable Bulbul v3 audio, Saaras v4 transcript and Sarvam 105B tractor match')
+      } catch (error) {
+        failures.push(lang)
+        console.log('FAIL', lang + '-IN', error.code || error.message)
+      }
     }
+    assert.deepEqual(failures, [], 'Some scripted language checks did not pass')
     assert.equal(observed.length, 9)
     assert(observed.every(([, status]) => status >= 200 && status < 300))
   } finally {

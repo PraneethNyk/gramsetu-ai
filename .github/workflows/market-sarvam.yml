@@ -28,3 +28,6 @@ jobs:
         env:
           SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
         run: node tools/market-sarvam.cjs
+      - name: Verify the published endpoints separately from the Sarvam adapter
+        if: always()
+        run: node web-test/published.cjs
