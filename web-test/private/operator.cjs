@@ -62,7 +62,7 @@ function operator({role,env,store,origins=sites,identity,request,html}){
     const cap={signin:20,config:100,action:160}[op]||40
     if(!await store.rate('edge:'+id,cap,60000))return reply(429,{error:'limit'})
    }
-   const stream=op==='assist'&&body.stream===true&&body.task!=='match'
+   const stream=op==='assist'&&body.stream===true&&!['match','plan'].includes(body.task)
    function emit(chunk){
     if(res.destroyed||res.writableEnded)return
     if(!res.headersSent)res.writeHead(200,{...common,'Content-Type':'application/x-ndjson','Cache-Control':'private, no-store, no-transform','X-Accel-Buffering':'no'})

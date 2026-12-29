@@ -113,6 +113,11 @@ const blocking=j=>busy.includes(j.state==='hold'?j.held:j.state)
 const activeContact=['confirmed','travelling','working','review','due','sent','funded']
 const slotTime=(date,hour)=>Date.parse(date+'T'+String(hour).padStart(2,'0')+':00:00+05:30')
 const duration=(s,q)=>s.unit==='person'?8:s.unit==='hour'||s.unit==='acre'?q:s.unit==='room'?2*q:s.unit==='trip'?2*q:2
+function requestable(svc,date,h,qty){
+ const s=item(svc)
+ return !!s&&Number.isInteger(qty)&&qty>=1&&qty<=s.max&&times.includes(h)&&h+duration(s,qty)<=20&&
+  getDays().includes(date)&&slotTime(date,h)>Date.now()
+}
 function eligible(d,l,area,svc,date,h,qty,ignore,owner){
  if(!l||l.stock!=null&&l.stock<qty&&!ignore||l.owner===owner||!l.active||l.status!=='approved'||!l.slots.includes(h)||l.service!==svc||
   !enabled(d,area,svc)||!enabled(d,l.base,svc)||!l.areas.includes(area)||!allowed(d,l).includes(area))return false
@@ -295,7 +300,7 @@ function view(d,u,delta=false){
  const blocks=(d.blocks||d.jobs).filter(blocking).filter(j=>!staff||j.worker===uid).map(({worker,date,hour,end,state,id,held})=>({worker,date,hour,end,state:state==='hold'?held:state,id}))
  return {rev:d.rev,jobs,places:delta?[]:d.places.filter(p=>!p.requested||admin||p.creator===uid||p.requesters?.includes(uid)).map(p=>{let x={...p};delete x.creator;delete x.requesters;if(!u.signedIn||p.ashaUntil<Date.now()){x.asha='';x.ashaPhone=''}return x}),listings,blocks,events:admin?d.events.slice(-50):[]}
 }
-return {mobileNumber,fallback,blocking,execute:main,resolve,norm,names,digits,point,distance,nearby,catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,options,apply,view,phoneRE,activeContact}
+return {mobileNumber,fallback,blocking,execute:main,resolve,norm,names,digits,point,distance,nearby,catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,requestable,options,apply,view,phoneRE,activeContact}
 })()
 if(typeof module!=='undefined')module.exports=GS
 

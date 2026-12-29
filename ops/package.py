@@ -8,7 +8,7 @@ APKS = ROOT / 'three APKs'
 TARGET = APKS / 'GramSetu-Full-Pilot.zip'
 SOURCES = [
     'web-test/src/*.js', 'web-test/src/*.css', 'web-test/private/*.cjs',
-    'web-test/*.cjs', 'web-test/*.js', 'web-test/*.html', 'web-test/package.json',
+    'web-test/*.cjs', 'web-test/*.js', 'web-test/*.html', 'web-test/package.json', 'web-test/selenium_booking.py',
     'web-test/public/*.html', 'web-test/vendor/fflate.js', 'web-test/vendor/LICENSE-fflate',
     'web-test/vendor/india.txt.gz', 'web-test/vendor/GeoNames-README.txt',
     'web-launchers/build.sh', 'web-launchers/android/AndroidManifest.xml',

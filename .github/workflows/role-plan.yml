@@ -1,0 +1,26 @@
+name: Check one synthetic booking plan with Sarvam
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/role-plan.yml']
+permissions:
+  contents: read
+jobs:
+  plan:
+    if: github.run_attempt == 1 && (github.event_name == 'workflow_dispatch' || github.event.before == '56a32dd315a6707d9ade4848d43e45c00b2484c14758681f8ec7fb7fc59f7553')
+    timeout-minutes: 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch exact adapter
+        run: |
+          git clone --single-branch --branch main --depth=8 "https://github.com/$GITHUB_REPOSITORY.git" .
+          git checkout --detach "$GITHUB_SHA"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify one Wanaparthy plan without booking or retrying
+        env:
+          GS_VERIFY_PLAN: once
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+        run: node ops/plan-check.cjs

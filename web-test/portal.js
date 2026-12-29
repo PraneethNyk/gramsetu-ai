@@ -13,6 +13,7 @@ function phoneField(){
  '<small id="phoneHint">'+t('Enter your Indian mobile number. You can also paste it with +91.|మీ 10 అంకెల ఫోన్ నంబర్ ఇవ్వండి. +91తో కూడా పేస్ట్ చేయవచ్చు.|अपना भारतीय मोबाइल नंबर डालें। +91 के साथ भी पेस्ट कर सकते हैं।')+'</small>'
 }
 function authUI(){
+ if(ownerRecovery)return recoveryUI()
  const back=customer&&!finishingSession?btn('back',icon('back',20)+T('back'),'flat compact'):''
  const notice='<p id="authNote" role="status" aria-live="polite">'+e(authNote)+'</p>'
  if(finishingSession&&!authNote)return box('<div class="loginLoading" role="status" aria-busy="true">'+t('Opening your account…|మీ ఖాతా తెరుస్తున్నాం…|आपका खाता खुल रहा है…')+'</div>','box authSheet')
@@ -39,6 +40,7 @@ function authUI(){
  notice+
  (waiting?progress:google?'<div id="googleBtn">'+progress+'</div><details><summary>'+t('Use an existing password|పాస్‌వర్డ్ వాడండి|मौजूदा पासवर्ड')+'</summary>'+goPass+'</details>':
  goPass+(admin?'':btn('authMode',create?t('Already registered? Sign in|ఇప్పటికే ఖాతా ఉందా?|पहले से खाता है? साइन इन करें'):t('New here? Create account|కొత్త ఖాతా సృష్టించండి|नया खाता बनाएँ'),'flat full')))+
+ (admin?anchor(recoveryUrl,t('Forgot admin password?|అడ్మిన్ పాస్‌వర్డ్ మర్చిపోయారా?|एडमिन पासवर्ड भूल गए?'),'btn full'):'')+
  (!admin&&!waiting&&(!challenge||challenge.client)?'<div id="refreshAccount">'+btn('retryLogin',t('Refresh sign-in options|మళ్లీ ప్రయత్నించండి|फिर प्रयास करें'),'compact flat')+'</div>':''),
  'box authSheet')
 }
@@ -75,7 +77,7 @@ function nearServices(){
  if(!a?.open)return ''
  if(scopeLoaded&&scopeLoaded!==a.id)return box(t('Checking providers…|సేవాదారుల కోసం చూస్తున్నాం…|प्रदाता खोज रहे हैं…'),'coverage')
  const items=GS.catalogue.filter(s=>GS.enabled(d,a.id,s.id)&&d.listings.some(l=>l.service===s.id&&l.active&&l.areas.includes(a.id)&&GS.allowed(d,l).includes(a.id)&&GS.enabled(d,l.base,s.id)&&(l.stock==null||l.stock>0)))
- if(!items.length)return box('<b>'+label(a.id)+' · '+T('live')+'</b>'+hint(t('No approved services here yet. Explore categories or change location.|ఇక్కడ ఇంకా సేవాదారులు లేరు. వేరే ప్రాంతం చూడండి.|यहाँ अभी सेवाएँ उपलब्ध नहीं हैं। जगह बदलें या सेवाएँ देखें।')),'coverage')
+ if(!items.length)return box('<b>'+label(a.id)+'</b>'+hint(t('No approved providers here yet. Pick a service to request a time. Track it in Bookings.|ఇంకా సేవాదారులు లేరు. సేవ, సమయం ఎంచుకోండి. బుకింగ్‌లలో చూడండి.|अभी कोई प्रदाता नहीं है। सेवा और समय चुनें। बुकिंग में स्थिति देखें।'))+(a.id==='wana'?sampleLink():''),'coverage stack')
  return h(t('Available in |ఇక్కడ అందుబాటులో • |यहाँ उपलब्ध • ')+e(t(a.name)))+box(catalogueList(items.slice(0,4))+(items.length>4?btn('group',T('all')+' ('+items.length+')','flat full','near'):'') ,'list')
 }
 function render(){
@@ -85,7 +87,7 @@ function render(){
  let page=screen==='home'&&!active?'location':screen
  const pages=customer?{home:homeUI,location:locationUI,address:addressUI,map:mapUI,cart:cartUI,detail:detailUI,catalog:catalogUI,checkout:checkoutUI,review:reviewUI,health:healthUI,guide:guideUI,lesson:lessonUI,job:jobUI,jobs:jobsUI,signin:authUI,more:moreUI}:provider?{work:workUI,job:jobUI,signup:providerUI,roster:providerUI,listings:listingUI,device:deviceUI}:{admin:adminUI,zone:zoneUI,job:jobUI,ledger:ledgerUI,device:deviceUI}
  let content=isAuth()?authUI():(!nav.includes(screen)?line(btn('back',icon('back',19)+T('back'),'flat compact'),btn('refresh',T('refresh'),'flat compact')):'')+(pages[page]||pages[landing])()
- $('app').innerHTML='<header>'+logo+select('lang','',[['0','English'],['1','తెలుగు'],['2','हिन्दी']],lang)+'</header><div class="roleBar '+ROLE+'"><b>'+intro()+'</b><span>'+(customer?(me?.signedIn?go('more','✓ '+t('Signed in|సైన్ ఇన్ అయ్యారు|साइन इन हुआ'),'quickLogin'):isAuth()?'':btn('signIn',signLabel(),'quickLogin')):t('GramSetu|గ్రామసేతు|ग्रामसेतु'))+'</span><b id="status"></b></div><div id="updates"></div><main>'+content+'</main>'+(me&&!isAuth()?'<nav class="bar '+ROLE+'">'+nav.map(k=>go(k,icon(k)+T(k)+(k==='work'&&d.jobs.some(j=>['requested','enquiry'].includes(j.state))?' • '+d.jobs.filter(j=>['requested','enquiry'].includes(j.state)).length:''),page===k?'sel':'')).join('')+'</nav>':'')
+ $('app').innerHTML='<header>'+logo+select('lang','',[['0','English'],['1','తెలుగు'],['2','हिन्दी']],lang)+'</header><div class="roleBar '+ROLE+'"><b>'+(ownerRecovery?'Admin':intro())+'</b><span>'+(customer?(me?.signedIn?go('more','✓ '+t('Signed in|సైన్ ఇన్ అయ్యారు|साइन इन हुआ'),'quickLogin'):isAuth()?'':btn('signIn',signLabel(),'quickLogin')):t('GramSetu|గ్రామసేతు|ग्रामसेतु'))+'</span><b id="status"></b></div><div id="updates"></div><main>'+content+'</main>'+(me&&!isAuth()?'<nav class="bar '+ROLE+'">'+nav.map(k=>go(k,icon(k)+T(k)+(k==='work'&&d.jobs.some(j=>['requested','enquiry'].includes(j.state))?' • '+d.jobs.filter(j=>['requested','enquiry'].includes(j.state)).length:''),page===k?'sel':'')).join('')+'</nav>':'')
  $('lang').setAttribute('aria-label','Language • భాష • भाषा');status(online)
  if(page==='map')setupMap()
  if(isAuth())showGoogle()

@@ -16,7 +16,11 @@
 
 All three apps use one marketplace. An Admin browser can be closed after setup. No invite link, access code or device pairing is required. The Android packages are test-signed online launchers that open the role sites through a browser. Earlier offline builds do not sync with this release.
 
-**Wanaparthy** uses PIN **509103**. An open village with no available listings now has a next step. Choose a service, sign in and select **Request a provider here**. Admin sees the number of requests per service and village. The customer can withdraw at any time. This does not create a booking.
+**Wanaparthy 509103** · [Try a practice booking](https://gramsetu-ai-customer-pilot.onrender.com/?practice=wana) for House help. It runs entirely on the device with a simulated quote. No account, visit or payment is involved.
+
+For a live request, sign in and type or say “House help tomorrow at 9 am for two hours” under **Plan with Sarvam**. Tap **Plan request**, then review the service, quantity and time. You can also pick a service manually. If nobody is available, choose **Request a provider**. Open **Bookings** to check for a match, change the request or withdraw it. Only an approved provider with capacity can receive an order.
+
+[Reset the owner password](https://gramsetu-ai-customer-pilot.onrender.com/?recover=owner) with the Google account registered as owner. Set a unique password of at least 12 characters, then open [Admin](https://gramsetu-ai-admin-private.onrender.com/). The reset closes earlier owner sessions.
 
 [Local setup and recovery](ops/OPERATIONS.md) · [API reference](ops/API.md) · [Load and release evidence](ops/VERIFICATION.md) · [Village launch guide](ops/FIELD.md)
 

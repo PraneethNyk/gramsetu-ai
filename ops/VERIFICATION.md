@@ -4,6 +4,14 @@
 
 [Application revision](https://github.com/PraneethNyk/gramsetu-ai/commit/e2cb7f091eea9076d141c67542327238bfc85b2065d8c19538e0e5fc96ce51a6) · [Exact release CI](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52461510245) · [Benchmark records](benchmarks.json) · [Operations](OPERATIONS.md) · [Latest hosted checks](https://github.com/PraneethNyk/gramsetu-ai/actions/workflows/role-live.yml)
 
+## Wanaparthy booking and owner recovery
+
+The [Selenium journey](../web-test/selenium_booking.py) drives mobile Chrome at 360 × 740 on three separate loopback HTTPS origins. The exercise requests a ₹300 quote, confirms, then cancels with no API traffic. The marketplace test starts with zero supply in Wanaparthy 509103. It saves two hours of House help for 09:00 IST tomorrow and checks the preference after reloading. A disposable provider applies at ₹240 per hour. Admin checks demand without seeing the landmark and approves the listing. The customer reviews the ₹480 price, requests a quote, receives a provider response and confirms. After reload there must be one confirmed job and no matching pending request.
+
+The isolated run uses a simulated Sarvam response with extra price and confirmation fields. Only the marketplace calculates the bill and changes the booking. The separate [live plan check](plan-check.cjs) can use one authorized request to check the service, date, hour and quantity against Sarvam 105B. It cannot place an order.
+
+The browser test uses a locally signed Google identity to check owner recovery, password confirmation, subsequent Admin login and preservation of Customer sign-in. Server tests reject the wrong identity, login challenges, expired grants and reused tickets. A successful reset invalidates other pending tickets and prior owner sessions.
+
 ## Mobile usability update
 
 The updated `web-test/google-ui.cjs` ran on local Chromium with isolated PostgreSQL and simulated Google and Sarvam services. With the OS dark preference enabled, a 360 × 740 viewport was reduced to 360 × 342. Both the focused number or question and its submit action stayed visible. Visual viewport tests also reduced the visible height to 315 pixels, first at the top of the layout and then with a 372-pixel vertical offset. The question and submit button remained in view and the bottom navigation stayed hidden in both cases. Text rendered in dark green on white. Registration recovered from an invalid number and a dropped account refresh. A Customer who started from Bookings returned there. With a saved session and a delayed server response, both roles waited for the account to load without presenting another sign-in form. Customer and Provider could both return via Google without re-entering a mobile number.
@@ -75,6 +83,12 @@ node ops/stream.cjs
 node ops/verify.cjs
 node web-test/verify.cjs
 node web-test/google-ui.cjs
+python3 -m venv .selenium
+source .selenium/bin/activate
+python -m pip install 'selenium==4.33.0'
+export GS_DRIVER="$(command -v chromedriver)"
+node web-test/selenium.cjs
+deactivate
 QA_HOLD=yes QA_PROCESSES=2 QA_ROUNDS=5 node ops/load.cjs
 QA_HOLD=yes QA_PROCESSES=2 QA_PERIOD=0 QA_ROUNDS=1 node ops/load.cjs
 QA_HOLD=yes QA_PROCESSES=3 QA_WARM=yes QA_PERIOD=0 QA_ROUNDS=1 node ops/load.cjs

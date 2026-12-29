@@ -16,13 +16,19 @@ Use POST JSON on the routes below unless marked GET. Every POST must have a reco
 | /api/action | Signed-in, unique key and command, optional top-level area for response | Updated view and affected ID, list of IDs or preference |
 | /api/signal | Current booking participant, job id, act and room when known | Temporary audio negotiation or ended status |
 | /api/guide | Allowlisted topic | Cached official links, or pending with built-in guidance |
-| /api/assist | Consent, en, te or hi, and either task match with text, job, or topic with question | Catalogue service ID or proposed plain text |
+| /api/assist | Consent, en, te or hi, and task match or plan with text, job, or topic with question | Catalogue ID, structured suggestion or proposed plain text |
 | /api/transcribe | Consent, lang, audio type and base64 audio | Short transcript from Saaras v4 |
 | /api/speak | Consent, lang and text up to 850 characters | Base64 MP3 from Bulbul v3 |
 | /api/settings | Admin only, empty object or save payload | Client ID, integration presence, daily cap, estimated aggregate spend on read |
 | /api/metrics | Admin only | Per-process request counters, recent non-AI p95, error rate and connected streams |
 
+## Owner password recovery
+
+With Google enabled, the Customer origin can request a separate challenge via `/api/config` with `{"recovery":true}`. Send the Google credential and challenge to `/api/signin` with method `checkOwner`. Only the configured primary owner can receive a single-use, five-minute ticket. Submit method `resetOwner`, `pending` and `newPassword` to the same route. The server consumes the grant, updates the owner password and revokes old owner sessions in one transaction. It returns `{"reset":true}`. Log in separately on Admin. Never log the credential, ticket or password.
+
 ## AI privacy
+
+For a signed-in Customer, `task: "plan"` sends a request of up to 350 characters with catalogue units and the IST date range to Sarvam 105B. Text can also come from a user-reviewed voice transcript. The server filters the result to service, quantity, date and start hour. Unsupported values are null. The UI flags defaults and the customer reviews the fields before a separate action. This endpoint cannot assign a provider, quote a price or place an order.
 
 The first requested AI action offers a choice inside the page. The decision stays in session storage for that role and user, with a memory fallback. Signed-out clients and users who declined sharing do not send AI requests. Each AI route independently requires a valid session and `consent: true`. Changing the decision in Account, signing out or expiring the session stops future sharing. Discarding a recording before transcription stops the microphone without uploading it.
 
@@ -43,10 +49,10 @@ The first requested AI action offers a choice inside the page. The decision stay
 The owner of an approved or pending listing can choose only allowed areas. `apply` also needs name, matching phone, exp, base, service and trained. Admin `verify` with checked true and status approved records an independent review. `availability` toggles the offer. `stock` updates bags. Admin `place` controls a village, `switch` controls a service, `centre` accepts checked latitude and longitude, and `link` maintains legacy travel links. A missing village uses `requestArea` with name, mandal and pin. Admin can open it after review.
 
 ```json
-{"op":"interest","area":"wana","service":"plumber","active":true}
+{"op":"interest","area":"wana","service":"helper","active":true,"date":"2026-12-30","hour":9,"qty":2}
 ```
 
-A customer can request supply or withdraw by sending active false. One record per account, village and service. The requesting customer can see their selection. Admin receives aggregate counts. No name or address is sent with this preference. It does not reserve a slot, charge anyone or send an external notification.
+Use a future slot in the current eight-day IST window. Send date, hour and qty together, or omit all three for older clients. Saving replaces the preference for that account, area and service. Setting active to false withdraws it. A matching order clears it in the order transaction. Only the customer can see their chosen slot. Admin sees aggregate counts. There is no reservation, charge or external notification.
 
 ```json
 {

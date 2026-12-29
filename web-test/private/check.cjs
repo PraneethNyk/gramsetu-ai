@@ -71,9 +71,24 @@ async function run(){
   await cmd('admin',admin,{op:'switch',id:area,service:'helper',active:true})
   console.log('PASS coverage, approval and provider rates, privacy and availability sync without any Admin browser')
   const order={op:'order',area,address:{name:'QA customer',landmark:'near the gate'},method:'cash',date:GS.day(1),consult:true,lines:[{service:'helper',provider:id,hour:7,total:300,qty:1}]}
+  const wanted={op:'interest',area,service:'helper',date:order.date,hour:7,qty:1,active:true}
+  for(const change of [{hour:8},{date:GS.day(-1)},{qty:0},{qty:2.2},{hour:16,qty:6}]){
+   await assert.rejects(cmd('customer',c,{...wanted,...change}),/busy/)
+  }
+  assert.deepEqual((await read('customer',c)).interest,[])
+  await cmd('customer',c,{...wanted,hour:9})
+  await cmd('customer',c,wanted)
+  assert.deepEqual((await read('customer',c)).interest.map(r=>({...r})),[{area,service:'helper',date:order.date,hour:7,qty:1}])
+  assert.deepEqual(Object.keys((await read('admin',admin)).interest[0]).sort(),['area','count','service'])
+  assert.deepEqual((await read('customer',await create('customer'))).interest,[])
+  await cmd('customer',c,{...wanted,active:false})
+  assert.deepEqual((await read('customer',c)).interest,[])
+  await cmd('customer',c,wanted)
   const reqId=uid()
   const results=await Promise.all([cmd('customer',c,order,reqId),cmd('customer',c,order,reqId)])
   assert.equal(results[0].result[0],results[1].result[0])
+  assert.deepEqual((await read('customer',c)).interest,[])
+  console.log('PASS valid future slots, update, withdrawal, privacy and automatic removal on order')
   await assert.rejects(cmd('customer',c,order),/busy/)
   const work=(await read('provider',s)).jobs
   assert.equal(work.length,1);assert(!work[0].address);assert.equal((await read('provider',s2)).jobs.length,0)
@@ -118,6 +133,23 @@ async function run(){
   assert((await ai('assist',{job:j.id})).answer)
   await assert.rejects(ai('speak',{text:'work'}),/limit/)
   console.log('PASS simulated Google identity, Sarvam speech, explanations, consent and daily limit')
+  let response,plans=0
+  const planner=require('./assistant.cjs')({env:{SARVAM_API_KEY:secret,SARVAM_ENABLED:'yes'},request:async(url,opts)=>{
+   assert.equal(JSON.parse(opts.body).response_format.type,'json_object')
+   plans++
+   return Response.json({choices:[{message:{content:response}}]})
+  }})
+  const plan=(text='రేపు ఇంటి పని',role='customer')=>planner.handle('assist',{task:'plan',text,consent:true,lang:'te'},{role,signedIn:true,id:'tester'},{})
+  await assert.rejects(plan('9000000000'),/private/)
+  await assert.rejects(plan('tractor','provider'),/forbidden/)
+  assert.equal(plans,0)
+  response='invalid'
+  await assert.rejects(plan(),/aiUnavailable/)
+  response='{"service":"unknown","confirmed":true}'
+  assert.deepEqual(await plan(),{service:null})
+  response='{"service":"helper","price":20,"qty":-1,"date":"1970-01-01","hour":8,"confirmed":true}'
+  assert.deepEqual(await plan(),{service:'helper',qty:null,date:null,hour:null})
+  console.log('PASS Sarvam plans reject private data, wrong roles, bad JSON, unsupported services, hours, dates, prices and actions')
   const act=async(role,auth,id,op,rest={})=>{
    const before=GS.by((await read(role,auth)).jobs,id)
    return cmd(role,auth,{op,id,rev:before.rev,...rest})
@@ -166,6 +198,33 @@ async function run(){
   assert.equal(await stock(),14)
   assert.equal(GS.by((await read('provider',s2)).jobs,pair[1]).state,'cancelled')
   console.log('PASS compost and tractor order, atomic stale-price rejection and stock restoration')
+  const recovery=market(db,{env,identity:async(value,client,nonce,allowed)=>{
+   assert.equal(allowed,hash(owner))
+   return {subject:uid(),emailHash:value===nonce?allowed:hash('other@example.invalid')}
+  }})
+  const reset=b=>recovery.run('customer','signin',b,c,'recovery-qa')
+  const identify=async(real=true,recover=true)=>{
+   const opt=await call('customer','config',{recovery:recover})
+   return reset({method:'checkOwner',credential:real?opt.nonce:'other',challenge:opt.challenge})
+  }
+  await assert.rejects(identify(true,false),/credentials/)
+  await assert.rejects(identify(false),/credentials/)
+  const {pending}=await identify(),next=uid(),changePass={method:'resetOwner',pending,newPassword:next}
+  await assert.rejects(read('admin',pending),/locked/)
+  await assert.rejects(reset({...changePass,newPassword:'short'}),/longer/)
+  const stale=uid()+uid()+'0000'
+  await db.challenge(stale,'owner-reset:'+require('./auth.cjs').digest(login.client+':'+hash(owner))+':verified',uid(),Date.now()-5000)
+  await assert.rejects(reset({...changePass,pending:stale}),/profileExpired/)
+  const other=(await identify()).pending
+  const saved=await Promise.allSettled([reset(changePass),reset({...changePass,pending:other})])
+  assert.equal(saved.filter(r=>r.value?.reset).length,1)
+  await assert.rejects(reset(changePass),/profileExpired/)
+  await assert.rejects(read('admin',admin),/locked/)
+  await assert.rejects(call('admin','signin',{...root,password:privatePass}),/credentials/)
+  const token=(await call('admin','signin',{...root,password:next})).token
+  assert((await read('admin',token)).jobs.length>0)
+  assert((await read('customer',c)).jobs.length>0)
+  console.log('PASS verified owner reset, role and purpose separation, expiry, simultaneous tickets, one use and revocation')
   await call('provider','logout',{},s);await assert.rejects(read('provider',s),/locked/)
   console.log('PASS account logout and revoked session',cfg.url?'PostgreSQL':'SQLite')
  }finally{await db.close()}

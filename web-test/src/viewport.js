@@ -31,8 +31,12 @@
  }
  function fit(){
   cancelAnimationFrame(frame);clearTimeout(settled)
-  frame=requestAnimationFrame(()=>update(true))
-  settled=setTimeout(()=>update(true),260)
+  const start=scrollY
+  let positioned=start
+  frame=requestAnimationFrame(()=>{update(scrollY===start);positioned=scrollY})
+  // A delayed keyboard correction must not drag a user back to the input
+  // after they scrolled to the next control.
+  settled=setTimeout(()=>update(scrollY===positioned),260)
  }
  document.addEventListener('focusin',fit)
  document.addEventListener('focusout',fit)

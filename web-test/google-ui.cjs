@@ -2,7 +2,7 @@
 // Simulated Google UI and a signed local credential fixture, with zero third-party calls.
 const assert=require('node:assert/strict')
 const {fixture,chromium}=require('./private/browser.cjs')
-const {googleIdentity}=require('./private/google.cjs')
+const {googleIdentity,hash}=require('./private/google.cjs')
 const {generateKeyPairSync,sign}=require('node:crypto')
 const client='123456-qa.apps.googleusercontent.com'
 const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048})
@@ -12,7 +12,7 @@ const issue=(nonce,patch={})=>{
  const data=encode({alg:'RS256',kid:'local'})+'.'+encode({iss:'https://accounts.google.com',aud:client,sub:'recipient',exp:now+90,iat:now,email_verified:true,email:'recipient@example.invalid',nonce,...patch})
  return data+'.'+sign('RSA-SHA256',Buffer.from(data),privateKey).toString('base64url')
 }
-const validate=(token,aud,nonce)=>googleIdentity(token,aud,nonce,'',async kid=>kid==='local'?publicKey:null)
+const validate=(token,aud,nonce,allowed='')=>googleIdentity(token,aud,nonce,allowed,async kid=>kid==='local'?publicKey:null)
 async function main(){
  const nonce='local-nonce'
  assert((await validate(issue(nonce),client,nonce)).subject)
@@ -21,14 +21,19 @@ async function main(){
  }
  console.log('PASS local signed identity fixture, audience, email, expiry and nonce checks')
  const calls=[]
- const request=async url=>{
+ const request=async (url,opts)=>{
   if(!url.startsWith('https://api.sarvam.ai/'))return new Response('',{status:503})
   calls.push(url.split('/').pop())
   if(url.endsWith('speech-to-text'))return Response.json({transcript:'plumber'})
   if(url.endsWith('text-to-speech'))return Response.json({audios:['YWJj']})
+  if(JSON.parse(opts.body).response_format)return Response.json({choices:[{message:{content:'{"service":"plumber","qty":null,"date":null,"hour":null}'}}]})
   return Response.json({choices:[{message:{content:'Read the official notice.'}}]})
  }
- const db=await fixture({client,request,identity:async (value,aud,nonce)=>validate(issue(value),aud,nonce)})
+ const owner={email:'owner@example.invalid',hd:'example.invalid',sub:'local-owner'}
+ for(const patch of [{...owner,email:'other@example.invalid'},{...owner,hd:''},{...owner,email_verified:false}]){
+  await assert.rejects(validate(issue(nonce,patch),client,nonce,hash(owner.email)),/identity/)
+ }
+ const db=await fixture({client,request,identity:async (value,aud,nonce,allowed)=>validate(issue(value,allowed?owner:{}),aud,nonce,allowed)})
  const browser=await chromium.launch({executablePath:process.env.GS_CHROME||'/usr/bin/google-chrome'})
  try{
   for(const role of ['customer','provider']){
@@ -177,18 +182,24 @@ async function main(){
     for(let i=0;i<2;i++){
      await page.fill('#find','')
      await page.click('[data-act=sarvamMic]')
+     await page.evaluate(()=>refreshDesk())
      await page.click('[data-act=endRecording]')
-     await page.waitForFunction(()=>document.getElementById('find')?.value==='plumber')
+     await page.waitForFunction(()=>!cancelAudio&&document.getElementById('find')?.value==='plumber')
     }
     assert.deepEqual(calls.slice(3),['speech-to-text','speech-to-text'])
     assert.equal(await page.evaluate(()=>micRequests),3)
+    await page.click('[data-act=smartSearch]')
+    await page.waitForFunction(()=>screen==='detail'&&service==='plumber'&&!netBusy)
+    assert((await page.innerText('main')).includes('Some details use defaults'))
+    assert.deepEqual(calls.slice(5),['completions'])
+    assert.equal(await page.locator('#sarvamChoice').count(),0)
     await page.click('.bar [data-arg=more]')
     await page.click('[data-act=privacy]')
     assert.equal(await page.evaluate(()=>aiMode()),'off')
     await page.click('.bar [data-arg=guide]')
     await page.click('[data-act=lesson][data-arg=ssc]');await idle()
     await page.click(explain);await idle()
-    assert.equal(calls.length,5)
+    assert.equal(calls.length,6)
     assert.equal(await page.locator('#sarvamChoice').count(),0)
     assert((await page.innerText('#response')).length>0)
     console.log('PASS one inline choice, repeated text, playback, discarded and repeated voice, reload, opt-out and local fallback (simulated)')
@@ -205,16 +216,36 @@ async function main(){
     await page.click('[data-act=sarvamMic]')
     await page.click('#shareOff')
     await idle()
-    await page.click('[data-act=sarvamMic]')
+    assert.equal(await page.locator('[data-act=sarvamMic],[data-act=smartSearch]').count(),0)
+    await page.fill('#find','plumber')
+    await page.locator('#matches [data-act=service]').first().waitFor()
     assert.equal(await page.locator('#sarvamChoice').count(),0)
     assert.equal(await page.evaluate(()=>micRequests),3)
-    assert.equal(calls.length,5)
+    assert.equal(calls.length,6)
     await page.route('**/api/sync',route=>route.abort(),{times:1})
     await page.reload()
     await page.click('[data-act=retryLogin]')
     await page.waitForFunction(()=>me?.signedIn&&!isAuth()&&!netBusy)
     assert.equal(await page.evaluate(()=>aiMode()),'off')
     console.log('PASS voice-first decline avoids microphone use and survives interrupted reload')
+    await page.goto(db.origins.customer+'/?recover=owner')
+    await page.click('#localIdentity')
+    await page.fill('#newPassword',db.replacement)
+    await page.fill('#repeatPassword',db.pass)
+    const save='form[data-submit=resetOwner] button.primary'
+    await page.click(save)
+    await page.waitForFunction(()=>document.getElementById('authNote')?.textContent.includes('do not match'))
+    await page.fill('#repeatPassword',db.replacement)
+    await page.click(save)
+    await page.waitForFunction(()=>passwordSaved&&!netBusy)
+    await page.goto(db.origins.admin+'/')
+    await page.fill('#accountEmail',db.email)
+    await page.fill('#accountPassword',db.replacement)
+    await page.click(finish)
+    await page.waitForFunction(()=>me?.admin&&!isAuth()&&!netBusy)
+    await page.goto(db.origins.customer+'/')
+    await page.waitForFunction(()=>me?.role==='customer'&&me.signedIn&&!isAuth()&&!netBusy)
+    console.log('PASS verified owner reset, new Admin login and separate customer session')
    }
    assert.deepEqual(errors,[])
    assert.deepEqual(dialogs,[])

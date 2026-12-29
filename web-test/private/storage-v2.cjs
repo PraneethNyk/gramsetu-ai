@@ -27,6 +27,7 @@ const ddl=[
  'CREATE TABLE IF NOT EXISTS gs_costs(day TEXT NOT NULL, product TEXT NOT NULL, calls INTEGER DEFAULT 0, micros BIGINT DEFAULT 0, PRIMARY KEY(day,product))',
  'CREATE TABLE IF NOT EXISTS gs_interest(account TEXT NOT NULL REFERENCES gs_accounts(id),area TEXT NOT NULL,service TEXT NOT NULL,PRIMARY KEY(account,area,service))',
  'CREATE INDEX IF NOT EXISTS gs_need ON gs_interest(area,service)',
+ 'CREATE TABLE IF NOT EXISTS gs_request_slots(account TEXT NOT NULL, area TEXT NOT NULL, service TEXT NOT NULL, workday TEXT NOT NULL, starts INTEGER NOT NULL, qty INTEGER NOT NULL, PRIMARY KEY(account,area,service), FOREIGN KEY(account,area,service) REFERENCES gs_interest(account,area,service) ON DELETE CASCADE)',
  'CREATE TABLE IF NOT EXISTS gs_tasks(topic TEXT PRIMARY KEY, due BIGINT NOT NULL, tries INTEGER NOT NULL, lease TEXT, body TEXT)',
  'CREATE INDEX IF NOT EXISTS gs_queue ON gs_tasks(due)'
 ]

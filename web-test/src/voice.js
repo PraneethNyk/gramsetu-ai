@@ -50,7 +50,17 @@ function invokeTool(el,kind,fn){
  anchor.after(panel)
  const decide=mode=>{
   if(!panel.isConnected||netBusy||!callReady||me?.id!==account)return
-  panel.remove();chooseSarvam(mode);run(fn)
+  panel.remove();chooseSarvam(mode)
+  if(mode==='off'&&$('find')&&(kind==='sarvamMic'||kind==='smartSearch')){
+   const text=val('find')
+   render()
+   const input=$('find')
+   input.value=text
+   input.dispatchEvent(new Event('input',{bubbles:true}))
+   input.focus()
+   return
+  }
+  run(fn)
  }
  $('shareOnce').onclick=()=>decide('allow')
  $('shareOff').onclick=()=>decide('off')
@@ -59,7 +69,7 @@ function invokeTool(el,kind,fn){
 }
 async function askAI(op,data){
  if(aiMode()!=='allow')throw Error('consent')
- const stream=op==='assist'&&data.task!=='match'
+ const stream=op==='assist'&&!['match','plan'].includes(data.task)
  const node=stream&&$(data.job?'brief':'response')
  if(node){node.textContent=t('Thinking…|ఆలోచిస్తోంది…|सोच रहा है…');node.setAttribute('aria-live','polite')}
  let answer=''
@@ -69,11 +79,21 @@ async function askAI(op,data){
 async function smartSearch(text){
  if(!text)return $('find')?.focus()
  if(aiMode()!=='allow')return heard(text)
+ const input=$('find'),status=$('planStatus')
+ input.blur()
+ status.textContent=t('Sarvam is reading your request…|సార్వమ్ మీ అభ్యర్థన చదువుతోంది…|सार्वम आपका अनुरोध पढ़ रहा है…')
  try{
-  const r=await askAI('assist',{task:'match',text})
-  if(GS.item(r.service)){speech=text;return openService(r.service)}
- }catch(err){if(err.message==='consent')return;toast(t(errors.aiUnavailable))}
- heard(text)
+  const r=await askAI('assist',{task:'plan',text})
+  if(!input.isConnected||val('find')!==text)return
+  if(GS.item(r.service)){
+   speech=text.slice(0,150)
+   return openService(r.service,r.qty||1,'',r)
+  }
+  status.textContent=t('Try a service name or choose below.|సేవ పేరు ఇవ్వండి లేదా కింద ఎంచుకోండి.|सेवा का नाम दें या नीचे चुनें।')
+ }catch(err){
+  if(input.isConnected&&val('find')===text)status.textContent=t(err.message==='private'?errors.private:
+   err.message==='limit'?'Sarvam limit reached. Choose a service below.|సార్వమ్ పరిమితి ముగిసింది. కింద సేవ ఎంచుకోండి.|सार्वम की सीमा पूरी हुई। नीचे सेवा चुनें।':errors.aiUnavailable)
+ }finally{if(input.isConnected&&val('find')!==text)status.textContent=''}
 }
 async function speakText(text){
  if(!text)return

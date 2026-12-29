@@ -71,10 +71,22 @@ input:-webkit-autofill,textarea:-webkit-autofill{-webkit-text-fill-color:#12352c
 #response:not(:empty){background:#eef7f0;border-left:3px solid #0d6b50;border-radius:10px;padding:14px;color:#12352c}
 .typing main{padding-bottom:calc(var(--covered) + 48px + env(safe-area-inset-bottom))}
 .typing .bar{display:none}
+html:not(.typing):has(.bar){scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .typing .sticky{position:static}
 .typing #results{max-height:calc(var(--usable,100vh) * .45)}
 .typing #toast{bottom:calc(var(--covered) + 8px);max-height:24vh;overflow:auto}
 @media(forced-colors:active){input,textarea,select,option{-webkit-text-fill-color:FieldText}.phoneEntry:focus-within{outline-color:Highlight}}
+
+.planBox{background:#edf8f1;border:1px solid #c0dfcf;gap:10px}
+.planBox h2,.planBox small,.savedRequest h2,.requestBox h2{margin:0}
+.planBox small,.requestBox small,.savedRequest small{color:#39564c}
+.planBox .line{align-items:stretch}
+.planBox button{padding-inline:10px}
+.planBox #planStatus:empty{display:none}
+.planBox #planStatus{color:#673709;font-size:.95rem}
+.requestBox{background:#fffaf0;border-color:#ebdcb2;scroll-margin:6rem}
+.savedRequest .pill{justify-self:start}
+.coverage .btn{margin:4px 0}
 </style></head><body><div id="app"><main>GramSetu AI</main></div><div id="phoneBar" hidden></div><audio id="remoteVoice" controls autoplay playsinline hidden></audio><div id="toast" role="status" aria-live="polite"></div><script>const ROLE="provider",postalData="",bundled={},sounds={};
 'use strict';
 // Marketplace rules run on the server. Clients reuse them to preview availability.
@@ -191,6 +203,11 @@ const blocking=j=>busy.includes(j.state==='hold'?j.held:j.state)
 const activeContact=['confirmed','travelling','working','review','due','sent','funded']
 const slotTime=(date,hour)=>Date.parse(date+'T'+String(hour).padStart(2,'0')+':00:00+05:30')
 const duration=(s,q)=>s.unit==='person'?8:s.unit==='hour'||s.unit==='acre'?q:s.unit==='room'?2*q:s.unit==='trip'?2*q:2
+function requestable(svc,date,h,qty){
+ const s=item(svc)
+ return !!s&&Number.isInteger(qty)&&qty>=1&&qty<=s.max&&times.includes(h)&&h+duration(s,qty)<=20&&
+  getDays().includes(date)&&slotTime(date,h)>Date.now()
+}
 function eligible(d,l,area,svc,date,h,qty,ignore,owner){
  if(!l||l.stock!=null&&l.stock<qty&&!ignore||l.owner===owner||!l.active||l.status!=='approved'||!l.slots.includes(h)||l.service!==svc||
   !enabled(d,area,svc)||!enabled(d,l.base,svc)||!l.areas.includes(area)||!allowed(d,l).includes(area))return false
@@ -373,7 +390,7 @@ function view(d,u,delta=false){
  const blocks=(d.blocks||d.jobs).filter(blocking).filter(j=>!staff||j.worker===uid).map(({worker,date,hour,end,state,id,held})=>({worker,date,hour,end,state:state==='hold'?held:state,id}))
  return {rev:d.rev,jobs,places:delta?[]:d.places.filter(p=>!p.requested||admin||p.creator===uid||p.requesters?.includes(uid)).map(p=>{let x={...p};delete x.creator;delete x.requesters;if(!u.signedIn||p.ashaUntil<Date.now()){x.asha='';x.ashaPhone=''}return x}),listings,blocks,events:admin?d.events.slice(-50):[]}
 }
-return {mobileNumber,fallback,blocking,execute:main,resolve,norm,names,digits,point,distance,nearby,catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,options,apply,view,phoneRE,activeContact}
+return {mobileNumber,fallback,blocking,execute:main,resolve,norm,names,digits,point,distance,nearby,catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,requestable,options,apply,view,phoneRE,activeContact}
 })()
 if(typeof module!=='undefined')module.exports=GS
 
@@ -585,8 +602,7 @@ const cartTotal=()=>cart.reduce((a,l)=>a+l.total,0)
 const cartButton=()=>cart.length?go('cart',T('cart')+' ('+cart.length+') · '+money(cartTotal())+' →','primary full sticky'):''
 function homeUI(){
  return placeButton()+locationStatus()+title(t('What do you need?|మీకు ఏ సేవ కావాలి?|आपको क्या चाहिए?'))+
- line('<input type="search" class="wide" id="find" aria-label="Search services" placeholder="'+t('Search 38 services|38 సేవలు వెతకండి|38 सेवाएँ खोजें')+'">',btn('mic',icon('mic')+t('Speak|చెప్పండి|बोलें'),'primary'))+
- (callReady?line(btn('sarvamMic',icon('mic')+t('Ask Sarvam|సార్వమ్‌ని అడగండి|सार्वम से पूछें'),'wide'),btn('smartSearch',t('Find a service|సేవ వెతకండి|सेवा खोजें'),'wide'))+'<div id="recording"></div>':'')+
+ bookingSearch()+
  '<div id="matches" class="list" hidden></div>'+
  nearServices()+box(groupOrder.map(k=>[k,groups[k]]).map(([id,v],i)=>btn('group',art(v[2])+t(v[0])+hint(t(v[1])),'tile t'+(i+1),id)).join(''),'tiles')+
  line(btn('group',T('all')+' →','flat','all'),tag(T('payment')),'row')+cartButton()
@@ -594,7 +610,7 @@ function homeUI(){
 }
 const titleRow=(s,amount)=>picture(s.id)+'<span class="wide">'+t(s.title)+hint(amount)+'</span>›'
 function catalogueList(list){return list.map(s=>{let rates=d.listings.filter(l=>l.service===s.id&&l.status==='approved'&&l.active&&(l.stock==null||l.stock>0)&&l.areas.includes(active?.area)&&GS.allowed(d,l).includes(active?.area)&&GS.enabled(d,l.base,s.id)&&GS.enabled(d,active?.area,s.id)&&l.owner!==me.id).map(l=>l.price)
- return btn('service',titleRow(s,rates.length?t('From |నుండి |से ')+money(Math.min(...rates))+' / '+unit(s.id):t('No provider here yet|ఇక్కడ సేవాదారు లేరు|यहाँ प्रदाता नहीं है')),'left',s.id)}).join('')}
+ return btn('service',titleRow(s,rates.length?t('From |నుండి |से ')+money(Math.min(...rates))+' / '+unit(s.id):t('No provider · request a time|సేవాదారు లేరు · సమయం కోరండి|प्रदाता नहीं है · समय माँगें')),'left',s.id)}).join('')}
 function catalogUI(){const list=GS.catalogue.filter(s=>folder==='near'?d.listings.some(l=>l.service===s.id&&l.areas.includes(active?.area)&&GS.enabled(d,active?.area,s.id)&&GS.allowed(d,l).includes(active?.area)&&(l.stock==null||l.stock>0)):s.group===folder||!groups[folder]);return placeButton()+title(t(groups[folder]?.[0]||tr.all))+box(catalogueList(list),'list')+cartButton()}
 let playing
 function stopSound(){if(playing){playing.pause();playing=null}window.speechSynthesis?.cancel();window.PhoneVoice?.stop()}
@@ -618,18 +634,13 @@ function mic(){
  const r=new Engine();r.lang=locale();r.onresult=x=>heard(x.results[0][0].transcript);r.onerror=voiceFailed;r.start()
 }
 function avail(h){return GS.options(d,replacing?job(replacing).area:active?.area,service,date,h,qty,replacing,me.id).filter(l=>!replacing||!(job(replacing).excluded||[]).includes(l.id))}
-function openService(id,n=1,replace=''){
+function openService(id,n=1,replace='',suggestion=null){
  scopeData={};delivery='';service=id;qty=n;replacing=replace;folder=GS.item(id).group
  if(replace||!cart.length)date=GS.getDays().includes(job(replace)?.date)?job(replace).date:GS.day(1)
- hour=GS.times.find(h=>avail(h).length)||7;pid='';navigate('detail')
-}
-function interestUI(unlisted){
- const here=chosen()
- const saved=d.interest?.some(r=>r.service===service&&r.area===here?.id)
- if(!here||replacing||!saved&&(!unlisted||!GS.enabled(d,here.id,service)))return ''
- return box(h(saved?t('Request recorded|అభ్యర్థన నమోదైంది|अनुरोध दर्ज है'):t('Need this in your village?|మీ గ్రామంలో ఈ సేవ కావాలా?|आपके गाँव में यह सेवा चाहिए?'))+
- hint(t('Admin sees demand by village and service only. No booking or payment. Check here for new providers.|నిర్వాహకులకు గ్రామం, సేవ వారీగా సంఖ్య మాత్రమే చూపిస్తాం. బుకింగ్, చెల్లింపు ఉండవు.|प्रशासन को गाँव और सेवा की गिनती दिखती है। कोई बुकिंग या भुगतान नहीं।'))+
- btn('interest',saved?t('Withdraw request|అభ్యర్థన తీసేయండి|अनुरोध हटाएँ'):t('Request a provider here|సేవాదారుని కోరండి|यहाँ प्रदाता माँगें'),saved?'full':'primary full',saved?'remove':'add'),'stack')
+ if(!replace&&!cart.length&&GS.getDays().includes(suggestion?.date))date=suggestion.date
+ hour=GS.times.includes(suggestion?.hour)?suggestion.hour:GS.times.find(h=>avail(h).length)||GS.times.find(h=>GS.requestable(service,date,h,qty))||7
+ planDefaults=!!speech&&(!suggestion||suggestion.date!==date||suggestion.hour!==hour||suggestion.qty!==qty)
+ pid='';navigate('detail')
 }
 function demandUI(){
  const rows=d.interest||[]
@@ -643,14 +654,15 @@ function detailUI(){const s=GS.item(service),list=avail(hour),rep=job(replacing)
  const paused=!rep&&chosen()?.open&&!GS.enabled(d,active.area,service)
  const unlisted=!rep&&!d.listings.some(l=>l.service===service&&(l.stock==null||l.stock>0)&&l.areas.includes(active?.area)&&GS.allowed(d,l).includes(active?.area))
  return (rep?box(t('New request for |మళ్లీ బుకింగ్ |नया अनुरोध ')+rep.id+' · '+label(rep.area)+' · '+money(rep.total),'notice'):placeButton())+
- title(t(s.title))+(!rep?locationStatus():'')+hint(t(s.scope))+interestUI(unlisted)+(speech?box('“'+e(speech)+'”','ok'):'')+
+ title(t(s.title))+(!rep?locationStatus():'')+hint(t(s.scope))+planReview()+
  box(line('<b>'+t('Quantity|పరిమాణం|मात्रा')+' · '+unit(service)+'</b>',rep?'<b>'+qty+'</b>':box(btn('qty','−','',-1)+'<b>'+qty+'</b>'+btn('qty','＋','',1),'row'),'row')+
  hint(t('Choose a day and start time · IST|తేదీ, సమయం ఎంచుకోండి|दिन और समय चुनें · IST'))+
  box(GS.getDays().map(x=>btn('date',fmt(x),x===date?'on':'',x)).join(''),'scroll')+
  box(GS.times.map(x=>btn('hour',time(x)+(avail(x).length?'':' —'),hour===x?'on':'',x)).join(''),'times'))+
+ (!rep&&chosen()?.open&&!paused&&!list.length?interestUI(true):
  h(t('Choose a provider|సేవాదారుని ఎంచుకోండి|सेवा देने वाला चुनें'))+
  (list.length?box(list.map(l=>btn('provider','<span class="glyph">'+e(l.name[0])+'</span><span class="wide">'+e(l.name)+hint(label(l.base)+' · '+l.exp+t(' yr experience| సం. అనుభవం| वर्ष अनुभव'))+'</span>'+money(qty*l.price)+(l.id===pid?icon('check'):'') ,l.id===pid?'on':'',l.id)).join(''),'list'):
- box(paused?t('This service is paused in your area.|మీ ప్రాంతంలో ఈ సేవ నిలిపివేశారు.|यह सेवा यहाँ बंद है।'):unlisted?t('No approved provider covers this address yet.|ఇంకా ఈ చిరునామాకు సేవాదారులు లేరు.|अभी यहाँ कोई सेवा प्रदाता नहीं है।'):t('No match at this time. Try another slot, date or address.|ఈ సమయానికి సేవ లేదు. వేరే సమయం, తేదీ లేదా చిరునామా ఎంచుకోండి.|इस समय कोई उपलब्ध नहीं। समय, दिन या पता बदलें।')+(rep?'':go('location',T('location'),'full')),'notice stack'))+
+ box(paused?t('This service is paused in your area.|మీ ప్రాంతంలో ఈ సేవ నిలిపివేశారు.|यह सेवा यहाँ बंद है।'):unlisted?t('No approved provider covers this address yet.|ఇంకా ఈ చిరునామాకు సేవాదారులు లేరు.|अभी यहाँ कोई सेवा प्रदाता नहीं है।'):t('No match at this time. Try another slot, date or address.|ఈ సమయానికి సేవ లేదు. వేరే సమయం, తేదీ లేదా చిరునామా ఎంచుకోండి.|इस समय कोई उपलब्ध नहीं। समय, दिन या पता बदलें।')+(rep?'':go('location',T('location'),'full')),'notice stack')))+
  (chosenL?(!rep?(isShop(service)?shopUI(chosenL):scopeUI()):'')+box(line('<b>'+money(chosenL.price)+' × '+qty+'</b>','<span class="num">'+money(qty*chosenL.price)+'</span>')+hint(T('payment'))+btn('listen',icon('voice')+t('Hear quote|ధర వినండి|दाम सुनें'))+btn('add',rep?t('Request this change|మార్పు కోరండి|बदलाव भेजें'):t('Add to cart|కార్ట్‌లో చేర్చండి|कार्ट में जोड़ें'),'primary')):'')+(!rep?cartButton():'')
 }
 function summary(l,ix=-1){return line(picture(l.service),'<span class="wide"><b>'+sname(l.service)+'</b>'+hint(e(l.name||listing(l.provider)?.name)+' · '+l.qty+' × '+unit(l.service)+' · '+time(l.hour))+'</span><strong>'+money(l.total)+'</strong>'+(ix>=0?btn('drop',icon('close'),'flat',ix):''))}
@@ -669,7 +681,7 @@ function checkoutUI(){if(!active||!cart.length)return cartUI()
 const statusText={requested:'Waiting for provider|సేవాదారు అంగీకరించాలి|जवाब का इंतज़ार',changed:'New quote · approval needed|కొత్త ధర • అనుమతి కావాలి|नया प्रस्ताव',rematch:'Choose a replacement|మరొకరిని ఎంచుకోండి|दूसरा प्रदाता चुनें',confirmed:'Confirmed|అంగీకరించారు|पुष्टि हुई',travelling:'On the way|దారిలో ఉన్నారు|रास्ते में',working:'In progress|పని జరుగుతోంది|काम जारी',review:'Check completed work|పని తనిఖీ చేయండి|काम की जाँच करें',due:'Work approved · payment due|పని ఆమోదం • చెల్లించాలి|काम स्वीकारा • भुगतान बाकी',sent:'Payment reported · awaiting check|చెల్లింపు పరిశీలన|भुगतान की जाँच बाकी',funded:'Funds verified · payout pending|నిధులు ధృవీకరించారు|प्राप्ति सत्यापित • भुगतान बाकी',paid:'Paid|చెల్లించారు|भुगतान हुआ',cancelled:'Cancelled|రద్దయింది|रद्द',hold:'Disputed · payment on hold|ఫిర్యాదు • చెల్లింపు నిలిపివేత|विवाद • भुगतान रुका',pending:'Under review|పరిశీలనలో ఉంది|समीक्षा जारी',approved:'Approved|ఆమోదించారు|मंज़ूर',rejected:'Declined|తిరస్కరణ|अस्वीकृत',suspended:'Suspended|నిలిపివేశారు|निलंबित'}
 const state=k=>t(statusText[k]||k)
 const jobList=jobs=>jobs.length?box(jobs.map(j=>btn('job','<span class="wide">'+tag(state(j.state))+' '+hint(e(j.id)+' · '+fmt(j.date)+' · '+label(j.area))+summary(j)+'</span>','left',j.id)).join(''),'list'):box(T('empty'))
-function jobsUI(){return line(title(T('jobs')),btn('refresh',T('refresh'),'compact'))+jobList(d.jobs.filter(j=>j.customer===me.id))+go('home',T('all'))}
+function jobsUI(){return line(title(T('jobs')),btn('refresh',T('refresh'),'compact'))+savedRequests()+(d.interest?.length&&!d.jobs.length?'':jobList(d.jobs.filter(j=>j.customer===me.id)))+go('home',T('all'))}
 const dial=(phone,txt=T('call'))=>phone&&(GS.phoneRE.test(phone)||phone==='112')?'<a class="btn full" href="tel:'+(phone==='112'?'':'+91')+e(phone)+'">'+icon('call',20)+txt+' · '+e(phone)+'</a>':''
 
 function jobUI(){
@@ -822,10 +834,13 @@ async function action(k,x){
  case 'edit':placeDraft={...saved[+x]};nearby=[];return navigate('address')
  case 'saved':return useAddress(saved[+x])
  case 'forget':if(ask()){saved=saved.filter(z=>z.key!==x);save(key(),saved);active=saved[0];resetBasket();navigate('location')}return
- case 'interest':{
-  if(!me.signedIn)return gate('detail')
-  await change({op:'interest',area:active.area,service,active:x==='add'});return render()
+ case 'interest':return saveRequest(x==='remove')
+ case 'reviewRequest':return openedRequest(d.interest[+x])
+ case 'withdrawRequest':{
+  const r=d.interest[+x]
+  await change({op:'interest',area:r.area,service:r.service,active:false});return render()
  }
+ case 'availableSlot':{const [day,at]=x.split('/');date=day;hour=+at;return render()}
  case 'requestArea':{if(!me.signedIn)return gate('home');const q=await change({op:'requestArea',name:tIndex(active.name),mandal:active.mandal,pin:active.pin});active.area=q;save(key(),saved);return render()}
  case 'map':keepPlace();mapPoint=placeDraft.point||placeDraft.approx||[22.35,78.7];zoom=placeDraft.point?17:placeDraft.approx?12:4;return navigate('map')
  case 'clearPoint':keepPlace();delete placeDraft.point;return render()
@@ -873,7 +888,9 @@ async function submit(k,x){
  case 'centre':await change({op:'centre',id:x,checked:checked('checkedCentre'),lat:Number(val('centreLat')),lon:Number(val('centreLon'))});render();return toast(T('save')+' ✓')
  case 'settings':return saveConfig()
  case 'account':return signIn()
+ case 'resetOwner':return saveOwnerPassword()
  case 'guideAsk':return guideAsk()
+ case 'smartSearch':return smartSearch(val('find'))
  case 'stock':await change({op:'stock',id:x,stock:Number(val('stock'+x))});return render()
  case 'chat':return updateJob('message',{text:val('chatText')})
 
@@ -910,7 +927,7 @@ document.addEventListener('input',ev=>{let el=ev.target
  if(el.id==='pin'||el.id==='basePin')el.value=GS.digits(el.value)
  if(el.id==='guideFind'){guideSearch=el.value;$('paths').innerHTML=guideCards()}
  if(el.id==='lookup')searchPlaces(el.value)
- if(el.id==='find'){let q=val('find');$('matches').hidden=!q;const rows=searchSvc(q)
+ if(el.id==='find'){if($('planStatus'))$('planStatus').textContent='';let q=val('find');$('matches').hidden=!q;const rows=searchSvc(q)
  $('matches').innerHTML=(/doctor|asha|health|ఆశా|వైద్య|डॉक्टर|आशा/i.test(q)?go('health',T('health')):'')+(rows.length&&q?catalogueList(rows):btn('group',T('all'),'','all'))}
 })
 document.addEventListener('change',ev=>{
@@ -972,10 +989,11 @@ Object.assign(errors,authError)
 const currentArea=()=>customer?(replacing?job(replacing)?.area:active?.area)||'':''
 let scopeLoaded='',liveStream,streamID='',streamReady=false,wantUpdate=0,nextPoll=0
 async function wire(op,body={},onChunk){
+ if(practice)throw Error('disabled')
  const scope=currentArea()
  if(op==='sync'||op==='action')body={...body,area:scope}
  const h={'Content-Type':'application/json','X-GramSetu':'5'}
- if(!admin&&session)h['X-Session']=session
+ if(!admin&&!ownerRecovery&&session)h['X-Session']=session
  let response
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),['config','sync','signin'].includes(op)?65000:31000)
@@ -1047,10 +1065,10 @@ function loadGoogle(){
  return googleLibrary
 }
 async function getLogin(){
- if(loadingAccount||admin||profileTicket||finishingSession||!isAuth())return
+ if(loadingAccount||admin||resetTicket||passwordSaved||profileTicket||finishingSession||!isAuth())return
  loadingAccount=true
  try{
-  const options=await wire('config')
+  const options=await wire('config',ownerRecovery?{recovery:true}:{})
   if(!isAuth()||profileTicket||finishingSession)return
   challenge=options
   if(challenge.client)authState='password'
@@ -1075,7 +1093,7 @@ function showGoogle(){
    google.accounts.id.initialize({client_id:options.client,nonce:options.nonce,auto_select:false,callback:res=>{
     if(!isAuth()||profileTicket||finishingSession||challenge!==options)return
     if(!res?.credential){showAuthNote(t(authError.googleFailed));return}
-    run(()=>signIn(res.credential))
+    run(()=>ownerRecovery?checkOwner(res.credential):signIn(res.credential))
    }})
    googleFor=options
   }
@@ -1161,6 +1179,7 @@ async function disconnect(){
 }
 async function boot(){
  if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+ if(ownerRecovery){screen='signin';render();return getLogin()}
  if(customer){
   d={rev:-1,places:[],listings:[],blocks:[],jobs:[],events:[]};me={role:ROLE,signedIn:false,id:'visitor'}
  }
@@ -1193,7 +1212,7 @@ async function boot(){
  }
 }
 async function refreshDesk(){
- if(netBusy||polling||document.hidden||recorder||$('sarvamChoice'))return
+ if(practice||ownerRecovery||netBusy||polling||document.hidden||recorder||cancelAudio||$('sarvamChoice'))return
  if(!me||isAuth()){
   if(online===false&&navigator.onLine&&!loadingAccount){
    polling=true
@@ -1207,7 +1226,9 @@ async function refreshDesk(){
   const areaNow=currentArea(),changed=scopeLoaded!==areaNow,aiBefore=callReady
   const r=await wire('sync',changed?{}:{rev:before,catalog:d.catalog})
   if(areaNow!==currentArea())return
-  if(!me||id!==me.id||netBusy||isAuth())return
+  // A recording can start while the sync is in flight. Keep the same input
+  // and recording controls until the transcription finishes or is discarded.
+  if(!me||id!==me.id||netBusy||isAuth()||recorder||cancelAudio||$('sarvamChoice'))return
   take(r)
   if(changed||before!==d.rev||aiBefore!==callReady){
    if($('routeList'))updateRoutes(false)
@@ -1286,6 +1307,7 @@ function phoneField(){
  '<small id="phoneHint">'+t('Enter your Indian mobile number. You can also paste it with +91.|మీ 10 అంకెల ఫోన్ నంబర్ ఇవ్వండి. +91తో కూడా పేస్ట్ చేయవచ్చు.|अपना भारतीय मोबाइल नंबर डालें। +91 के साथ भी पेस्ट कर सकते हैं।')+'</small>'
 }
 function authUI(){
+ if(ownerRecovery)return recoveryUI()
  const back=customer&&!finishingSession?btn('back',icon('back',20)+T('back'),'flat compact'):''
  const notice='<p id="authNote" role="status" aria-live="polite">'+e(authNote)+'</p>'
  if(finishingSession&&!authNote)return box('<div class="loginLoading" role="status" aria-busy="true">'+t('Opening your account…|మీ ఖాతా తెరుస్తున్నాం…|आपका खाता खुल रहा है…')+'</div>','box authSheet')
@@ -1312,6 +1334,7 @@ function authUI(){
  notice+
  (waiting?progress:google?'<div id="googleBtn">'+progress+'</div><details><summary>'+t('Use an existing password|పాస్‌వర్డ్ వాడండి|मौजूदा पासवर्ड')+'</summary>'+goPass+'</details>':
  goPass+(admin?'':btn('authMode',create?t('Already registered? Sign in|ఇప్పటికే ఖాతా ఉందా?|पहले से खाता है? साइन इन करें'):t('New here? Create account|కొత్త ఖాతా సృష్టించండి|नया खाता बनाएँ'),'flat full')))+
+ (admin?anchor(recoveryUrl,t('Forgot admin password?|అడ్మిన్ పాస్‌వర్డ్ మర్చిపోయారా?|एडमिन पासवर्ड भूल गए?'),'btn full'):'')+
  (!admin&&!waiting&&(!challenge||challenge.client)?'<div id="refreshAccount">'+btn('retryLogin',t('Refresh sign-in options|మళ్లీ ప్రయత్నించండి|फिर प्रयास करें'),'compact flat')+'</div>':''),
  'box authSheet')
 }
@@ -1348,7 +1371,7 @@ function nearServices(){
  if(!a?.open)return ''
  if(scopeLoaded&&scopeLoaded!==a.id)return box(t('Checking providers…|సేవాదారుల కోసం చూస్తున్నాం…|प्रदाता खोज रहे हैं…'),'coverage')
  const items=GS.catalogue.filter(s=>GS.enabled(d,a.id,s.id)&&d.listings.some(l=>l.service===s.id&&l.active&&l.areas.includes(a.id)&&GS.allowed(d,l).includes(a.id)&&GS.enabled(d,l.base,s.id)&&(l.stock==null||l.stock>0)))
- if(!items.length)return box('<b>'+label(a.id)+' · '+T('live')+'</b>'+hint(t('No approved services here yet. Explore categories or change location.|ఇక్కడ ఇంకా సేవాదారులు లేరు. వేరే ప్రాంతం చూడండి.|यहाँ अभी सेवाएँ उपलब्ध नहीं हैं। जगह बदलें या सेवाएँ देखें।')),'coverage')
+ if(!items.length)return box('<b>'+label(a.id)+'</b>'+hint(t('No approved providers here yet. Pick a service to request a time. Track it in Bookings.|ఇంకా సేవాదారులు లేరు. సేవ, సమయం ఎంచుకోండి. బుకింగ్‌లలో చూడండి.|अभी कोई प्रदाता नहीं है। सेवा और समय चुनें। बुकिंग में स्थिति देखें।'))+(a.id==='wana'?sampleLink():''),'coverage stack')
  return h(t('Available in |ఇక్కడ అందుబాటులో • |यहाँ उपलब्ध • ')+e(t(a.name)))+box(catalogueList(items.slice(0,4))+(items.length>4?btn('group',T('all')+' ('+items.length+')','flat full','near'):'') ,'list')
 }
 function render(){
@@ -1358,7 +1381,7 @@ function render(){
  let page=screen==='home'&&!active?'location':screen
  const pages=customer?{home:homeUI,location:locationUI,address:addressUI,map:mapUI,cart:cartUI,detail:detailUI,catalog:catalogUI,checkout:checkoutUI,review:reviewUI,health:healthUI,guide:guideUI,lesson:lessonUI,job:jobUI,jobs:jobsUI,signin:authUI,more:moreUI}:provider?{work:workUI,job:jobUI,signup:providerUI,roster:providerUI,listings:listingUI,device:deviceUI}:{admin:adminUI,zone:zoneUI,job:jobUI,ledger:ledgerUI,device:deviceUI}
  let content=isAuth()?authUI():(!nav.includes(screen)?line(btn('back',icon('back',19)+T('back'),'flat compact'),btn('refresh',T('refresh'),'flat compact')):'')+(pages[page]||pages[landing])()
- $('app').innerHTML='<header>'+logo+select('lang','',[['0','English'],['1','తెలుగు'],['2','हिन्दी']],lang)+'</header><div class="roleBar '+ROLE+'"><b>'+intro()+'</b><span>'+(customer?(me?.signedIn?go('more','✓ '+t('Signed in|సైన్ ఇన్ అయ్యారు|साइन इन हुआ'),'quickLogin'):isAuth()?'':btn('signIn',signLabel(),'quickLogin')):t('GramSetu|గ్రామసేతు|ग्रामसेतु'))+'</span><b id="status"></b></div><div id="updates"></div><main>'+content+'</main>'+(me&&!isAuth()?'<nav class="bar '+ROLE+'">'+nav.map(k=>go(k,icon(k)+T(k)+(k==='work'&&d.jobs.some(j=>['requested','enquiry'].includes(j.state))?' • '+d.jobs.filter(j=>['requested','enquiry'].includes(j.state)).length:''),page===k?'sel':'')).join('')+'</nav>':'')
+ $('app').innerHTML='<header>'+logo+select('lang','',[['0','English'],['1','తెలుగు'],['2','हिन्दी']],lang)+'</header><div class="roleBar '+ROLE+'"><b>'+(ownerRecovery?'Admin':intro())+'</b><span>'+(customer?(me?.signedIn?go('more','✓ '+t('Signed in|సైన్ ఇన్ అయ్యారు|साइन इन हुआ'),'quickLogin'):isAuth()?'':btn('signIn',signLabel(),'quickLogin')):t('GramSetu|గ్రామసేతు|ग्रामसेतु'))+'</span><b id="status"></b></div><div id="updates"></div><main>'+content+'</main>'+(me&&!isAuth()?'<nav class="bar '+ROLE+'">'+nav.map(k=>go(k,icon(k)+T(k)+(k==='work'&&d.jobs.some(j=>['requested','enquiry'].includes(j.state))?' • '+d.jobs.filter(j=>['requested','enquiry'].includes(j.state)).length:''),page===k?'sel':'')).join('')+'</nav>':'')
  $('lang').setAttribute('aria-label','Language • భాష • भाषा');status(online)
  if(page==='map')setupMap()
  if(isAuth())showGoogle()
@@ -1650,7 +1673,17 @@ function invokeTool(el,kind,fn){
  anchor.after(panel)
  const decide=mode=>{
   if(!panel.isConnected||netBusy||!callReady||me?.id!==account)return
-  panel.remove();chooseSarvam(mode);run(fn)
+  panel.remove();chooseSarvam(mode)
+  if(mode==='off'&&$('find')&&(kind==='sarvamMic'||kind==='smartSearch')){
+   const text=val('find')
+   render()
+   const input=$('find')
+   input.value=text
+   input.dispatchEvent(new Event('input',{bubbles:true}))
+   input.focus()
+   return
+  }
+  run(fn)
  }
  $('shareOnce').onclick=()=>decide('allow')
  $('shareOff').onclick=()=>decide('off')
@@ -1659,7 +1692,7 @@ function invokeTool(el,kind,fn){
 }
 async function askAI(op,data){
  if(aiMode()!=='allow')throw Error('consent')
- const stream=op==='assist'&&data.task!=='match'
+ const stream=op==='assist'&&!['match','plan'].includes(data.task)
  const node=stream&&$(data.job?'brief':'response')
  if(node){node.textContent=t('Thinking…|ఆలోచిస్తోంది…|सोच रहा है…');node.setAttribute('aria-live','polite')}
  let answer=''
@@ -1669,11 +1702,21 @@ async function askAI(op,data){
 async function smartSearch(text){
  if(!text)return $('find')?.focus()
  if(aiMode()!=='allow')return heard(text)
+ const input=$('find'),status=$('planStatus')
+ input.blur()
+ status.textContent=t('Sarvam is reading your request…|సార్వమ్ మీ అభ్యర్థన చదువుతోంది…|सार्वम आपका अनुरोध पढ़ रहा है…')
  try{
-  const r=await askAI('assist',{task:'match',text})
-  if(GS.item(r.service)){speech=text;return openService(r.service)}
- }catch(err){if(err.message==='consent')return;toast(t(errors.aiUnavailable))}
- heard(text)
+  const r=await askAI('assist',{task:'plan',text})
+  if(!input.isConnected||val('find')!==text)return
+  if(GS.item(r.service)){
+   speech=text.slice(0,150)
+   return openService(r.service,r.qty||1,'',r)
+  }
+  status.textContent=t('Try a service name or choose below.|సేవ పేరు ఇవ్వండి లేదా కింద ఎంచుకోండి.|सेवा का नाम दें या नीचे चुनें।')
+ }catch(err){
+  if(input.isConnected&&val('find')===text)status.textContent=t(err.message==='private'?errors.private:
+   err.message==='limit'?'Sarvam limit reached. Choose a service below.|సార్వమ్ పరిమితి ముగిసింది. కింద సేవ ఎంచుకోండి.|सार्वम की सीमा पूरी हुई। नीचे सेवा चुनें।':errors.aiUnavailable)
+ }finally{if(input.isConnected&&val('find')!==text)status.textContent=''}
 }
 async function speakText(text){
  if(!text)return
@@ -1720,6 +1763,175 @@ async function recordVoice(){
 
 window.addEventListener('pagehide',()=>cancelAudio?.())
 
+// The admin site is not an authorized Google origin. The dedicated customer
+// page verifies the owner and never receives or creates an admin session.
+const ownerRecovery=customer&&new URLSearchParams(location.search).get('recover')==='owner'
+const recoveryUrl='https://gramsetu-ai-customer-pilot.onrender.com/?recover=owner'
+let resetTicket='',passwordSaved=false
+function recoveryUI(){
+ const heading=title(t('Reset admin password|అడ్మిన్ పాస్‌వర్డ్ మార్చండి|एडमिन पासवर्ड बदलें'))
+ const back=anchor(endpoint+'/',t('Open Admin|అడ్మిన్ తెరవండి|एडमिन खोलें'),'btn full')
+ const notice='<p role="status" id="authNote">'+e(authNote)+'</p>'
+ if(passwordSaved)return box(heading+hint(t('Password updated. Use your owner email and new password in Admin.|పాస్‌వర్డ్ మారింది. అడ్మిన్‌లో మీ ఈమెయిల్, కొత్త పాస్‌వర్డ్ వాడండి.|पासवर्ड बदल गया। एडमिन में मालिक का ईमेल और नया पासवर्ड डालें।'))+back,'box authSheet')
+ if(resetTicket)return box(heading+hint(t('Owner verified. Choose a new password within five minutes. Saving signs out all admin sessions for this account.|ఐదు నిమిషాల్లో కొత్త పాస్‌వర్డ్ పెట్టండి. ఈ ఖాతా అడ్మిన్ సెషన్లు ముగుస్తాయి.|पाँच मिनट में नया पासवर्ड चुनें। इस खाते के सभी एडमिन सत्र बंद होंगे।'))+
+ form('resetOwner',input('newPassword',t('New password · 12 or more characters|కొత్త పాస్‌వర్డ్ · కనీసం 12 అక్షరాలు|नया पासवर्ड · कम से कम 12 अक्षर'),'','type="password" autocomplete="new-password" minlength="12" maxlength="160" required')+
+ input('repeatPassword',t('Repeat new password|మరోసారి ఇవ్వండి|नया पासवर्ड फिर डालें'),'','type="password" autocomplete="new-password" minlength="12" maxlength="160" required')+notice,
+ t('Save admin password|సేవ్ చేయండి|पासवर्ड सेव करें'),'stack')+back,'box authSheet')
+ return box(heading+hint(t('Verify the Google account registered as owner. Your customer sign-in stays separate.|నమోదైన యజమాని Google ఖాతా ఎంచుకోండి.|मालिक का पंजीकृत Google खाता चुनें।'))+notice+
+ (challenge?.client?'<div id="googleBtn"></div>':challenge?hint(t('Google sign-in is not configured.|Google సైన్ ఇన్ అమర్చలేదు.|Google साइन इन सेट नहीं है।')):'')+
+ btn('retryLogin',T('refresh'),'flat full')+back,'box authSheet')
+}
+async function checkOwner(credential){
+ showAuthNote(t('Checking owner account…|యజమాని ఖాతా తనిఖీ…|मालिक का खाता जाँच रहे हैं…'))
+ try{
+  const r=await wire('signin',{method:'checkOwner',credential,challenge:challenge?.challenge})
+  if(!r.pending)throw Error('credentials')
+  challenge=null;authNote='';resetTicket=r.pending;render()
+ }catch(err){
+  await retryLogin(t(err.message==='credentials'?
+   'Choose the registered owner’s Google account and try again.|నమోదైన యజమాని Google ఖాతాతో మళ్లీ ప్రయత్నించండి.|मालिक के पंजीकृत Google खाते से फिर कोशिश करें।':
+   authError[err.message]||authError.googleFailed))
+ }
+}
+async function saveOwnerPassword(){
+ if(!ownerRecovery||!resetTicket)return
+ const next=$('newPassword').value
+ if(next!==$('repeatPassword').value)return showAuthNote(t('Passwords do not match.|పాస్‌వర్డ్‌లు ఒకేలా లేవు.|पासवर्ड मेल नहीं खाते।'))
+ try{
+  const reply=await wire('signin',{method:'resetOwner',pending:resetTicket,newPassword:next})
+  if(!reply.reset)throw Error('profileExpired')
+  passwordSaved=true;resetTicket='';authNote='';render()
+ }catch(err){
+  if(err.message==='longer')return showAuthNote(t(authError.longer))
+  resetTicket='';await retryLogin(t(authError[err.message]||authError.profileExpired))
+ }
+}
+
+// Service preferences let a village without supply collect requests privately.
+// A match is a prompt to review a real provider, never an automatic order.
+const pendingLabel=()=>t('Waiting for a provider|సేవాదారు కోసం వేచి ఉంది|प्रदाता का इंतज़ार')
+const withdrawLabel=()=>t('Withdraw request|అభ్యర్థన తీసేయండి|अनुरोध हटाएँ')
+const requestLabel=()=>t('Request a provider|సేవాదారుని కోరండి|प्रदाता माँगें')
+let planDefaults=false
+function planReview(){
+ if(!speech)return ''
+ const prompt=planDefaults?
+  t('Some details use defaults or your cart date. Check the selections below.|కొన్ని వివరాలకు ముందుగా ఎంచుకున్న విలువలు లేదా కార్ట్ తేదీ వాడాం. కింద తనిఖీ చేయండి.|कुछ विकल्प पहले से चुने गए हैं या कार्ट की तारीख ली गई है। नीचे जाँच लें।'):
+  t('Review the service, quantity and time before sending.|సేవ, పరిమాణం, సమయం చూసి పంపండి.|भेजने से पहले सेवा, मात्रा और समय देख लें।')
+ return box('“'+e(speech)+'”'+hint(prompt)+'<strong>'+slotSummary({service,date,hour,qty})+'</strong>',planDefaults?'notice':'ok')
+}
+function slotSummary(r){
+ return fmt(r.date)+' · '+time(r.hour)+' IST · '+r.qty+' × '+unit(r.service)
+}
+function savedRequests(){
+ if(!d.interest?.length)return ''
+ return h(t('Your service requests|మీ సేవా అభ్యర్థనలు|आपके सेवा अनुरोध'))+d.interest.map((r,i)=>{
+  const local=active?.area===r.area
+  const valid=GS.requestable(r.service,r.date,r.hour,r.qty)
+  const available=local&&valid&&(!scopeLoaded||scopeLoaded===r.area)&&GS.options(d,r.area,r.service,r.date,r.hour,r.qty,null,me.id).length
+  const state=available?t('Provider available · review|సేవాదారు ఉన్నారు · చూడండి|प्रदाता उपलब्ध · देखें'):
+   !valid?t('Choose a new time|కొత్త సమయం ఎంచుకోండి|नया समय चुनें'):pendingLabel()
+  return box(tag(state)+h(sname(r.service)+' · '+label(r.area))+(r.date?hint(slotSummary(r)):'')+
+   hint(t('No reservation or charge. Choose a provider to book.|ఇంకా బుకింగ్ లేదా చెల్లింపు లేదు. సేవాదారుని ఎంచుకోండి.|अभी बुकिंग या भुगतान नहीं हुआ। प्रदाता चुनें।'))+
+   (local?btn('reviewRequest',t('Check availability|లభ్యత చూడండి|उपलब्धता देखें'),available?'primary full':'full',i):btn('location',T('location'),'full'))+
+   btn('withdrawRequest',withdrawLabel(),'flat full',i),'box savedRequest')
+ }).join('')
+}
+function openedRequest(r){
+ if(!r||r.area!==active?.area||!GS.item(r.service))return
+ speech=''
+ openService(r.service,r.qty||1,'',GS.requestable(r.service,r.date,r.hour,r.qty)?r:null)
+}
+async function saveRequest(remove){
+ if(!me.signedIn)return gate('detail')
+ const slot={area:active.area,service,date,hour,qty}
+ await change({op:'interest',...slot,active:!remove})
+ render()
+ if(!remove)$('slotRequest')?.scrollIntoView({block:'center'})
+}
+function nextOption(){
+ if(replacing||!active?.area)return ''
+ for(const day of GS.getDays())for(const at of GS.times){
+  if(!GS.options(d,active.area,service,day,at,qty,null,me.id).length)continue
+  if(cart.length&&date!==day)continue
+  return btn('availableSlot',t('Available|లభ్యం|उपलब्ध')+' · '+fmt(day)+' · '+time(at),'full',day+'/'+at)
+ }
+ return ''
+}
+function interestUI(empty){
+ const here=chosen(),saved=d.interest?.find(r=>r.service===service&&r.area===here?.id)
+ if(!here||replacing||!saved&&!empty)return ''
+ const same=saved&&saved.hour===hour&&saved.date===date&&saved.qty===qty
+ const enabled=GS.enabled(d,here.id,service),valid=GS.requestable(service,date,hour,qty)
+ if(!enabled&&!saved)return ''
+ const review=saved?tag(t('Request saved|అభ్యర్థన నమోదైంది|अनुरोध सेव हुआ'))+
+ (saved.date?hint(slotSummary(saved)):'')+go('jobs',T('jobs')+' →','full')+btn('interest',withdrawLabel(),'flat full','remove'):''
+ const action=empty&&enabled&&!same?(valid?btn('interest',saved?t('Update requested time|సమయం మార్చండి|समय बदलें'):me.signedIn?requestLabel():signLabel()+' · '+requestLabel(),'primary full','add'):
+ hint(t('Choose a future time that ends by 8 pm.|రాత్రి 8 లోపు ముగిసే సమయం ఎంచుకోండి.|भविष्य का समय चुनें ताकि काम रात 8 बजे तक पूरा हो।'))):''
+ return '<section id="slotRequest" class="box requestBox">'+
+ (empty&&enabled?h(t('No provider at this time|ఈ సమయానికి సేవాదారు లేరు|इस समय कोई प्रदाता नहीं है'))+nextOption()+
+ hint(t('Save a preferred time and check Bookings for matches. Admin sees only demand counts. No booking or charge yet.|సమయం కోరండి. బుకింగ్‌లలో లభ్యత చూడండి. నిర్వాహకులకు సంఖ్య మాత్రమే కనిపిస్తుంది. ఇంకా బుకింగ్, చెల్లింపు లేవు.|अपना समय सेव करें और बुकिंग में उपलब्धता देखें। एडमिन को केवल गिनती दिखती है। कोई बुकिंग या शुल्क नहीं।')):'')+
+ action+review+(empty&&here.id==='wana'?sampleLink():'')+'</section>'
+}
+function bookingSearch(){
+ const assist=callReady&&aiMode()!=='off'
+ const search=t('Search 38 services|38 సేవలు వెతకండి|38 सेवाएँ खोजें')
+ const field='<input type="search" id="find" class="wide" enterkeyhint="search" maxlength="350" aria-label="'+search+'" placeholder="'+
+  (assist?t('Describe the work|పని చెప్పండి|काम बताएँ'):search)+'">'
+ if(!assist)return (callReady?field:line(field,btn('mic',icon('mic')+t('Speak|చెప్పండి|बोलें'),'primary')))+
+  (callReady?hint(t('Sarvam sharing is off. Change in Account.|సార్వమ్ ఆఫ్‌లో ఉంది. ఖాతాలో మార్చండి.|सार्वम बंद है। खाते में बदलें।')):'')
+ return '<section class="box planBox"><h2>'+t('Plan with Sarvam|సార్వమ్‌తో ప్లాన్ చేయండి|सार्वम के साथ योजना बनाएँ')+'</h2>'+
+ hint(t('Try “House help tomorrow at 9 am for two hours”. Omit personal details.|“రేపు ఉదయం 9కి రెండు గంటలు ఇంటి పని” అని అడగండి. వ్యక్తిగత వివరాలు ఇవ్వకండి.|“कल सुबह 9 बजे दो घंटे के लिए घरेलू मदद” लिखें। निजी जानकारी न दें।'))+
+ '<form data-submit="smartSearch" class="stack">'+field+line(btn('sarvamMic',icon('mic')+t('Speak|చెప్పండి|बोलें'),'wide'),'<button data-act="smartSearch" type="button" class="primary wide">'+t('Plan request|వివరాలు చూడండి|योजना देखें')+'</button>')+'</form>'+
+ '<div id="recording"></div><div id="planStatus" role="status" aria-live="polite"></div></section>'
+}
+
+// A self-contained exercise using the same marketplace rules as a real order.
+// No account, network, browser storage, location or real provider is used.
+const practice=customer&&new URLSearchParams(location.search).get('practice')==='wana'
+const sampleLink=()=>anchor('/?practice=wana',t('Try a practice booking|నమూనా బుకింగ్ ప్రయత్నించండి|बुकिंग का अभ्यास करें'),'btn full')
+function practiceApp(){
+ const owner={id:'practice-owner',admin:true},worker={id:'practice-worker'},resident={id:'practice-resident'}
+ let state,offer,j,amount=2,at=9,workday=GS.day(1)
+ const submit=(actor,op,data)=>GS.execute(state,actor,{op,...data})
+ function create(){
+  state=GS.initial();j=null
+  offer=submit(worker,'apply',{name:'Practice team',service:'helper',phone:'9000000000',base:'wana',areas:['wana'],slots:GS.times,exp:2,price:150,trained:true})
+  submit(owner,'verify',{id:offer,checked:true,status:'approved'})
+ }
+ function draw(){
+  const stage=j?.state||'choose'
+  const options=select('demoDay',t('Day|తేదీ|दिन'),GS.getDays().slice(1).map(d=>[d,fmt(d)]),workday)+
+   select('demoTime',t('Start time · IST|సమయం|समय'),GS.times.map(n=>[n,time(n)]),at)+
+   select('demoQty',t('Hours|గంటలు|घंटे'),[1,2,3,4].map(n=>[n,n]),amount)
+  const label={choose:'Request a practice quote|నమూనా ధర అడగండి|उदाहरण का भाव पूछें',quoted:'Confirm practice booking|నమూనా బుకింగ్ ఖరారు|अभ्यास बुकिंग पक्की करें',confirmed:'Cancel practice booking|నమూనా రద్దు|अभ्यास बुकिंग रद्द करें',cancelled:'Start again|మళ్లీ చేయండి|फिर शुरू करें'}
+  const status={choose:'Choose a time|సమయం ఎంచుకోండి|समय चुनें',quoted:'Practice quote ready|నమూనా ధర సిద్ధం|उदाहरण का भाव तैयार है',confirmed:'Practice booking confirmed|నమూనా బుకింగ్ ఖరారైంది|अभ्यास बुकिंग पक्की हुई',cancelled:'Practice booking cancelled|నమూనా రద్దయింది|अभ्यास बुकिंग रद्द हुई'}
+  $('app').innerHTML='<header>'+logo+select('practiceLang','',[['0','English'],['1','తెలుగు'],['2','हिन्दी']],lang)+'</header><main>'+
+   box(tag(t('Practice only|నమూనా మాత్రమే|केवल अभ्यास'))+hint(t('Simulated provider and price. No one will visit. No order or payment will be sent.|ఇది నమూనా మాత్రమే. ఎవరూ రారు. ఆర్డర్ లేదా చెల్లింపు జరగదు.|यह उदाहरण है। कोई नहीं आएगा। ऑर्डर या भुगतान नहीं होगा।')),'notice')+
+   box('<h1 id="demoState" aria-live="polite">'+t(status[stage])+'</h1>'+h(sname('helper'))+'Wanaparthy · 509103'+
+    (j?hint(slotSummary(j)):options)+line(money(150)+' × '+amount,'<strong class="num">'+money(150*amount)+'</strong>')+
+    '<button id="demoNext" class="'+(stage==='confirmed'?'danger':'primary')+' full">'+t(label[stage])+'</button>')+
+   '<a class="btn full" href="/">'+t('Exit practice|నమూనా ముగించు|अभ्यास से बाहर जाएँ')+'</a></main>'
+  $('practiceLang').onchange=()=>{lang=+val('practiceLang');document.documentElement.lang=langCodes[lang];draw()}
+  if(!j){
+   for(const id of ['demoDay','demoQty','demoTime'])$(id).onchange=()=>{
+    workday=val('demoDay');amount=+val('demoQty');at=+val('demoTime');draw()
+   }
+  }
+  $('demoNext').onclick=()=>{
+   if(!j){
+    submit(resident,'order',{area:'wana',date:workday,method:'cash',consult:true,address:{name:'Practice',landmark:'Example home'},
+     lines:[{provider:offer,service:'helper',qty:amount,hour:at,total:150*amount}]})
+    j=state.jobs[0];submit(worker,'accept',{id:j.id,rev:j.rev})
+   }else if(stage==='quoted')submit(resident,'agree',{id:j.id,rev:j.rev,total:j.total})
+   else if(stage==='confirmed')submit(resident,'cancel',{id:j.id,rev:j.rev})
+   else create()
+   draw()
+  }
+ }
+ create();draw()
+}
+
 // Some mobile browsers resize the page, others only the visible viewport.
 // Leave manual scrolling alone and reveal the active control after resize.
 ;(()=>{
@@ -1753,8 +1965,12 @@ window.addEventListener('pagehide',()=>cancelAudio?.())
  }
  function fit(){
   cancelAnimationFrame(frame);clearTimeout(settled)
-  frame=requestAnimationFrame(()=>update(true))
-  settled=setTimeout(()=>update(true),260)
+  const start=scrollY
+  let positioned=start
+  frame=requestAnimationFrame(()=>{update(scrollY===start);positioned=scrollY})
+  // A delayed keyboard correction must not drag a user back to the input
+  // after they scrolled to the next control.
+  settled=setTimeout(()=>update(scrollY===positioned),260)
  }
  document.addEventListener('focusin',fit)
  document.addEventListener('focusout',fit)
@@ -1764,5 +1980,5 @@ window.addEventListener('pagehide',()=>cancelAudio?.())
  update(false)
 })()
 
-boot(); setInterval(pulse,500);
+if(practice)practiceApp();else{boot();setInterval(pulse,500)}
 </script></body></html>

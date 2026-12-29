@@ -35,10 +35,11 @@ Object.assign(errors,authError)
 const currentArea=()=>customer?(replacing?job(replacing)?.area:active?.area)||'':''
 let scopeLoaded='',liveStream,streamID='',streamReady=false,wantUpdate=0,nextPoll=0
 async function wire(op,body={},onChunk){
+ if(practice)throw Error('disabled')
  const scope=currentArea()
  if(op==='sync'||op==='action')body={...body,area:scope}
  const h={'Content-Type':'application/json','X-GramSetu':'5'}
- if(!admin&&session)h['X-Session']=session
+ if(!admin&&!ownerRecovery&&session)h['X-Session']=session
  let response
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),['config','sync','signin'].includes(op)?65000:31000)
@@ -110,10 +111,10 @@ function loadGoogle(){
  return googleLibrary
 }
 async function getLogin(){
- if(loadingAccount||admin||profileTicket||finishingSession||!isAuth())return
+ if(loadingAccount||admin||resetTicket||passwordSaved||profileTicket||finishingSession||!isAuth())return
  loadingAccount=true
  try{
-  const options=await wire('config')
+  const options=await wire('config',ownerRecovery?{recovery:true}:{})
   if(!isAuth()||profileTicket||finishingSession)return
   challenge=options
   if(challenge.client)authState='password'
@@ -138,7 +139,7 @@ function showGoogle(){
    google.accounts.id.initialize({client_id:options.client,nonce:options.nonce,auto_select:false,callback:res=>{
     if(!isAuth()||profileTicket||finishingSession||challenge!==options)return
     if(!res?.credential){showAuthNote(t(authError.googleFailed));return}
-    run(()=>signIn(res.credential))
+    run(()=>ownerRecovery?checkOwner(res.credential):signIn(res.credential))
    }})
    googleFor=options
   }
@@ -224,6 +225,7 @@ async function disconnect(){
 }
 async function boot(){
  if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+ if(ownerRecovery){screen='signin';render();return getLogin()}
  if(customer){
   d={rev:-1,places:[],listings:[],blocks:[],jobs:[],events:[]};me={role:ROLE,signedIn:false,id:'visitor'}
  }
@@ -256,7 +258,7 @@ async function boot(){
  }
 }
 async function refreshDesk(){
- if(netBusy||polling||document.hidden||recorder||$('sarvamChoice'))return
+ if(practice||ownerRecovery||netBusy||polling||document.hidden||recorder||cancelAudio||$('sarvamChoice'))return
  if(!me||isAuth()){
   if(online===false&&navigator.onLine&&!loadingAccount){
    polling=true
@@ -270,7 +272,9 @@ async function refreshDesk(){
   const areaNow=currentArea(),changed=scopeLoaded!==areaNow,aiBefore=callReady
   const r=await wire('sync',changed?{}:{rev:before,catalog:d.catalog})
   if(areaNow!==currentArea())return
-  if(!me||id!==me.id||netBusy||isAuth())return
+  // A recording can start while the sync is in flight. Keep the same input
+  // and recording controls until the transcription finishes or is discarded.
+  if(!me||id!==me.id||netBusy||isAuth()||recorder||cancelAudio||$('sarvamChoice'))return
   take(r)
   if(changed||before!==d.rev||aiBefore!==callReady){
    if($('routeList'))updateRoutes(false)

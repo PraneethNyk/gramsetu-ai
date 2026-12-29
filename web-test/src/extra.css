@@ -59,7 +59,19 @@ input:-webkit-autofill,textarea:-webkit-autofill{-webkit-text-fill-color:#12352c
 #response:not(:empty){background:#eef7f0;border-left:3px solid #0d6b50;border-radius:10px;padding:14px;color:#12352c}
 .typing main{padding-bottom:calc(var(--covered) + 48px + env(safe-area-inset-bottom))}
 .typing .bar{display:none}
+html:not(.typing):has(.bar){scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .typing .sticky{position:static}
 .typing #results{max-height:calc(var(--usable,100vh) * .45)}
 .typing #toast{bottom:calc(var(--covered) + 8px);max-height:24vh;overflow:auto}
 @media(forced-colors:active){input,textarea,select,option{-webkit-text-fill-color:FieldText}.phoneEntry:focus-within{outline-color:Highlight}}
+
+.planBox{background:#edf8f1;border:1px solid #c0dfcf;gap:10px}
+.planBox h2,.planBox small,.savedRequest h2,.requestBox h2{margin:0}
+.planBox small,.requestBox small,.savedRequest small{color:#39564c}
+.planBox .line{align-items:stretch}
+.planBox button{padding-inline:10px}
+.planBox #planStatus:empty{display:none}
+.planBox #planStatus{color:#673709;font-size:.95rem}
+.requestBox{background:#fffaf0;border-color:#ebdcb2;scroll-margin:6rem}
+.savedRequest .pill{justify-self:start}
+.coverage .btn{margin:4px 0}

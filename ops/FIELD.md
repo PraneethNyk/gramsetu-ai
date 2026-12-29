@@ -13,7 +13,7 @@
 | Provider and customer | Agree on the work, travel and materials. Confirm proposed changes. Mark the work done and inspect it. | The customer can record a cash payment after inspection. The provider confirms receipt. |
 | Admin | Review issues before expanding to another area. | Unresolved work stays visible for follow-up. |
 
-**For customers who see no provider** choose a service, tap **Request a provider here**, sign in if prompted and confirm on the service page. An interested customer can withdraw on that same page. An Admin sees numbers by village and skill. This request does not reserve a time, create a debt or promise a callback. The household can check again when an offer goes live.
+**If no provider is available**, select the service, date, start time and quantity. Choose **Request a provider** after signing in. Under **Bookings**, select **Check availability** to review any matching provider, or update or withdraw the request. Admin sees totals by village and skill. Saving a request does not reserve a slot or promise a callback. Use [practice mode](https://gramsetu-ai-customer-pilot.onrender.com/?practice=wana) for demonstrations. Keep fictional offers out of the shared marketplace.
 
 **For customers who cannot find the village** search by PIN or the local spelling, then choose the locality and landmark. The town Wanaparthy is 509103. A Wanaparthy result under 506303 is a different location. Enter a missing place manually and request coverage. The service address can be for a relative with permission. Device GPS is optional.
 

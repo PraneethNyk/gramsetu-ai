@@ -22,6 +22,29 @@ function normalizeMobile(x){
 function accounts(store,env,verify=googleIdentity){
  const staff=JSON.parse(env.GS_ADDITIONAL_ADMINS||'{}')
  const config=require('./settings.cjs')(store,env)
+ const owner=env.GS_OPERATOR_EMAIL_SHA256
+ const purpose=client=>'owner-reset:'+digest(client+':'+owner)
+ async function recover(b,client){
+  // Use the already authorized customer Google origin only to prove ownership.
+  // A customer session, a normal login challenge or an email field is insufficient.
+  const scope=purpose(client),now=Date.now()
+  if(b.method==='checkOwner'){
+   check(typeof b.challenge==='string'&&/^[a-f0-9]{64}$/.test(b.challenge),'credentials')
+   const ch=await store.consume(b.challenge)
+   check(ch?.role===scope&&ch.expires>now,'credentials')
+   let identity
+   try{identity=await verify(b.credential,client,ch.nonce,owner)}catch{throw Error('credentials')}
+   check(identity?.subject&&identity.emailHash===owner,'credentials')
+   const pending=random(),expires=now+300000
+   await store.challenge(pending,scope+':verified',identity.subject,expires)
+   return {pending,expires}
+  }
+  check(typeof b.newPassword==='string'&&b.newPassword.trim().length>=12&&b.newPassword.length<=160,'longer')
+  check(typeof b.pending==='string'&&/^[a-f0-9]{64}$/.test(b.pending),'profileExpired')
+  check(await store.hasGrant(b.pending,scope+':verified'),'profileExpired')
+  await store.resetOwner('owner:'+owner,await passwordHash(b.newPassword),scope,random(),b.pending)
+  return {reset:true}
+ }
 
  let working=0
  async function signIn(role,b,ip){
@@ -33,6 +56,10 @@ function accounts(store,env,verify=googleIdentity){
   check(working<5&&await store.rate(bucket,admin?6:18,300000),'limit')
   working++
   try{
+   if(b.method==='checkOwner'||b.method==='resetOwner'){
+    check(role==='customer'&&client&&owner,'disabled')
+    return await recover(b,client)
+   }
    let user
    if(b.method==='google'||b.method==='finishGoogle'){
     check(!admin&&client,'disabled')
@@ -90,16 +117,17 @@ function accounts(store,env,verify=googleIdentity){
    }
    check(user&&user.role===role,'credentials')
    const token=random(),expires=now+(admin?8:168)*3600000
-   await store.issue(user.id,digest(token),expires)
+   await store.issue(user.id,digest(token),expires,admin?user.password_hash:null)
    await store.clearRate(bucket,300000)
    return {token,expires}
   }finally{working--}
  }
- return {signIn,async challenge(role){
+ return {signIn,async challenge(role,recovery=false){
   const {client}=await config.read()
   if(!client||role==='admin')return {client:''}
   const id=random(),nonce=random()
-  await store.challenge(id,role,nonce,Date.now()+300000)
+  if(recovery)check(role==='customer'&&owner,'disabled')
+  await store.challenge(id,recovery?purpose(client):role,nonce,Date.now()+300000)
   return {client,nonce,challenge:id}
  },async user(role,token){
   if(!token&&role==='customer')return {role,id:'visitor',signedIn:false}

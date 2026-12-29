@@ -9,7 +9,7 @@ permissions:
 jobs:
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 9
     services:
       db:
         image: postgres:16
@@ -70,6 +70,15 @@ jobs:
         run: NODE_PATH="$PWD/qa-tools/node_modules" node web-test/verify.cjs
       - name: Exercise simulated Google sign-in on both 360px clients
         run: NODE_PATH="$PWD/qa-tools/node_modules" node web-test/google-ui.cjs
+      - name: Test a Wanaparthy booking on mobile Chrome with Selenium
+        env:
+          PGQA: postgresql://postgres:isolated-runner@127.0.0.1:5432/qa
+        run: |
+          python3 -m venv "$RUNNER_TEMP/selenium"
+          source "$RUNNER_TEMP/selenium/bin/activate"
+          python -m pip install 'selenium==4.33.0'
+          export GS_DRIVER="$(command -v chromedriver)"
+          NODE_PATH="$PWD/qa-tools/node_modules" node web-test/selenium.cjs
       - name: Check live services when explicitly triggered
         if: github.event_name == 'workflow_dispatch'
         run: node web-test/published.cjs

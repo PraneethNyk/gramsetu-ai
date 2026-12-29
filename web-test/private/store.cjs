@@ -96,7 +96,8 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
   const row=await one(`SELECT a.id,a.mobile,cl.rev,cl.catalog,
   (SELECT MAX(rev) FROM gs_touches WHERE scope IN ('catalog','user:'||a.id,?)) AS touched,
   (SELECT data FROM gs_settings WHERE slot=1) AS settings,
-  ARRAY(SELECT json_build_array(i.area,i.service)::text FROM gs_interest i WHERE i.account=a.id) AS wanted,
+  ARRAY(SELECT json_build_array(i.area,i.service,p.workday,p.starts,p.qty)::text FROM gs_interest i
+   LEFT JOIN gs_request_slots p USING(account,area,service) WHERE i.account=a.id) AS wanted,
   ARRAY(SELECT j.body FROM gs_jobs j WHERE j.${field}=a.id ORDER BY j.created DESC) AS jobs,
   ARRAY(SELECT json_build_array(r.id,r.body)::text FROM gs_rooms r JOIN gs_jobs j ON j.id=r.id
   WHERE r.recipient=a.id AND r.expires>? AND j.blocking=1 AND (j.customer=a.id OR j.worker=a.id)) AS calls
@@ -141,7 +142,10 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
   const view=GS.view({rev,places,listings:cached?[]:listings,jobs,blocks,events},me,delta)
   if(!delta&&cached)view.listings=catalogData.publicAreas.get(area)||[]
   if(me.admin)view.interest=await sql('SELECT area,service,COUNT(*) AS count FROM gs_interest GROUP BY area,service ORDER BY count(*) DESC')
-  else if(me.signedIn&&me.role==='customer')view.interest=preload?preload.wanted.map(x=>{const [area,service]=JSON.parse(x);return {area,service}}):await sql('SELECT area,service FROM gs_interest WHERE account=?',[me.id])
+  else if(me.signedIn&&me.role==='customer')view.interest=preload?preload.wanted.map(x=>{
+   const [area,service,date,hour,qty]=JSON.parse(x)
+   return {area,service,date,hour,qty}
+  }):await sql('SELECT i.area,i.service,p.workday AS date,p.starts AS hour,p.qty FROM gs_interest i LEFT JOIN gs_request_slots p USING(account,area,service) WHERE i.account=?',[me.id])
   if(delta){delete view.listings;delete view.places}
   else view.catalog=v
   return view
@@ -162,6 +166,10 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
     if(c.active){
      check(GS.enabled({places},c.area,c.service),'range')
      await q('INSERT INTO gs_interest VALUES(?,?,?) ON CONFLICT(account,area,service) DO NOTHING',[me.id,c.area,c.service])
+     if(c.date!==undefined||c.hour!==undefined||c.qty!==undefined){
+      check(GS.requestable(c.service,c.date,c.hour,c.qty),'busy')
+      await q('INSERT INTO gs_request_slots VALUES(?,?,?,?,?,?) ON CONFLICT(account,area,service) DO UPDATE SET workday=excluded.workday,starts=excluded.starts,qty=excluded.qty',[me.id,c.area,c.service,c.date,c.hour,c.qty])
+     }
     }else await q('DELETE FROM gs_interest WHERE account=? AND area=? AND service=?',[me.id,c.area,c.service])
     const rev=clock.rev+1
     await q("INSERT INTO gs_touches(scope,rev) VALUES ('all',?),(?,?) ON CONFLICT(scope) DO UPDATE SET rev=excluded.rev",[rev,'user:'+me.id,rev])
@@ -193,6 +201,10 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
    const before=new Map([...db.listings,...db.places,...db.jobs].map(x=>[x.id,JSON.stringify(x)]))
    const changed=x=>before.get(x.id)!==JSON.stringify(x)
    const result=GS.execute(db,me,c)
+   // Clear only the preferred slot that actually made it into a submitted order.
+   if(c.op==='order')for(const line of c.lines){
+    await q('DELETE FROM gs_interest WHERE account=? AND area=? AND service=? AND EXISTS (SELECT 1 FROM gs_request_slots p WHERE p.account=gs_interest.account AND p.area=gs_interest.area AND p.service=gs_interest.service AND p.workday=? AND p.starts=? AND p.qty=?)',[me.id,c.area,line.service,c.date,line.hour,line.qty])
+   }
    const rev=clock.rev+1,targets=new Set(['all','user:'+me.id])
    let dirty=catOp
    if(catOp)for(const p of db.places.filter(changed))await t.place(q,p)
@@ -276,7 +288,23 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
   updatePassword:(id,expected,next)=>one('UPDATE gs_accounts SET password_hash=? WHERE id=? AND password_hash=? RETURNING id',[next,id,expected]),
   clearUser:id=>sql('DELETE FROM gs_sessions WHERE account=?',[id]),
   revoke:key=>sql('DELETE FROM gs_sessions WHERE key_hash=?',[key]),
-  async issue(id,key,until){
+  hasGrant:(pending,role)=>one('SELECT 1 FROM gs_challenges WHERE id=? AND role=? AND expires>?',[digest(pending),role,Date.now()]),
+  resetOwner:(identity,password,scope,id,pending)=>tx(async q=>{
+   // Serialize resets and consume the ticket in the same transaction as revocation.
+   if(url)await q('SELECT pg_advisory_xact_lock(731902)')
+   const [proof]=await q('DELETE FROM gs_challenges WHERE id=? AND role=? AND expires>? RETURNING id',[digest(pending),scope+':verified',Date.now()])
+   check(proof,'profileExpired')
+   const [account]=await q("INSERT INTO gs_accounts(id,role,identity_key,password_hash,mobile,created_at) VALUES(?,'admin',?,?,'',?) ON CONFLICT(identity_key) DO UPDATE SET password_hash=excluded.password_hash WHERE gs_accounts.role='admin' RETURNING id",[id,identity,password,Date.now()])
+   check(account,'credentials')
+   await q('DELETE FROM gs_sessions WHERE account=?',[account.id])
+   await q('DELETE FROM gs_challenges WHERE role IN (?,?)',[scope,scope+':verified'])
+  }),
+  async issue(id,key,until,expected){
+   if(expected)return tx(async q=>{
+    const [account]=await q("SELECT id FROM gs_accounts WHERE id=? AND role='admin' AND password_hash=?"+lock,[id,expected])
+    check(account,'credentials')
+    await q('INSERT INTO gs_sessions VALUES(?,?,?)',[key,id,until])
+   })
    await sql('DELETE FROM gs_sessions WHERE expires<=?',[Date.now()])
    await sql('INSERT INTO gs_sessions(key_hash,account,expires) VALUES(?,?,?)',[key,id,until])
   },

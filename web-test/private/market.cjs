@@ -31,7 +31,7 @@ function market(store,opts){
   })
  }
  async function run(role,op,b,token,ip,emit){
-  if(op==='config')return accountsApi.challenge(role)
+  if(op==='config')return accountsApi.challenge(role,b.recovery===true)
   if(op==='signin')return accountsApi.signIn(role,b,ip)
   if(op==='logout'){if(token)await accountsApi.logout(token);return {}}
   if(op==='sync'&&role!=='admin'&&store.hydrate){
