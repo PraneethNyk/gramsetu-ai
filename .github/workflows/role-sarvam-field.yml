@@ -1,0 +1,38 @@
+name: Exercise twelve synthetic Sarvam requests
+on:
+  workflow_dispatch:
+    inputs:
+      allow_twelve:
+        description: Use up to 12 live Sarvam requests on synthetic test data
+        type: boolean
+        required: true
+        default: false
+  push:
+    branches: [main]
+    paths: ['.github/workflows/role-sarvam-field.yml']
+permissions:
+  contents: read
+jobs:
+  field:
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && (inputs.allow_twelve || github.event.before == '3f6b6529e2c50f5fb4d0eb7fa97b50c17831093aae315a72f507b21f8f89d98c')
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Fetch exact public adapter
+        run: |
+          git clone --single-branch --branch main --depth=8 "https://github.com/$GITHUB_REPOSITORY.git" .
+          git checkout --detach "$GITHUB_SHA"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Prepare audio conversion
+        run: |
+          if ! command -v ffmpeg; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Run synthetic plans, provider draft and Telugu voice
+        env:
+          GS_LIVE_FIELD: twelve
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+        run: node ops/sarvam-field.cjs
