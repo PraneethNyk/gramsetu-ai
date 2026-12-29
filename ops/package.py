@@ -14,7 +14,7 @@ SOURCES = [
     'web-launchers/build.sh', 'web-launchers/android/AndroidManifest.xml',
     'web-launchers/android/icon.svg', 'web-launchers/android/build-apk.sh',
     'three APKs/GramSetu-*.apk', 'three APKs/SHA256SUMS.txt',
-    'render-gramsetu.yaml', 'ops/snapshot.sh', 'ops/package.py',
+    'render-gramsetu.yaml', 'ops/snapshot.sh', 'ops/package.py', 'ops/*.md', 'ops/*.cjs', 'ops/benchmarks.json',
     '.github/workflows/role-*.yml'
 ]
 

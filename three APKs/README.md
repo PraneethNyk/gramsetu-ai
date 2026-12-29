@@ -1,4 +1,4 @@
-# GramSetu AI 5 · Field guide
+# GramSetu AI 6 · Field guide
 
 **29 December 2026** · English, తెలుగు and हिन्दी · Android 8+ or a recent mobile browser
 
@@ -10,37 +10,41 @@
 
 [All three APKs, source, checks and operating guide](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Checksums](https://github.com/PraneethNyk/gramsetu-ai/blob/main/three%20APKs/SHA256SUMS.txt)
 
-The three sites share the same accounts and marketplace database. Customer and Provider identities are separate, even when one person uses the same email for both. Admin is restricted to the configured owner. Give a customer only the Customer link. Anyone can browse and a signed-in customer can request an available service.
+[Three-role local setup and operations](https://github.com/PraneethNyk/gramsetu-ai/blob/main/ops/OPERATIONS.md) · [API](https://github.com/PraneethNyk/gramsetu-ai/blob/main/ops/API.md) · [Verification](https://github.com/PraneethNyk/gramsetu-ai/blob/main/ops/VERIFICATION.md) · [Village launch](https://github.com/PraneethNyk/gramsetu-ai/blob/main/ops/FIELD.md)
+
+In a downloaded ZIP, open the guides in the **ops** folder. Android launchers use the same role sites as the links above.
+
+The three sites share the same accounts and marketplace database. Customer and Provider identities are separate, even when one person uses the same email for both. Admin is restricted to configured staff. Give a customer only the Customer link. Anyone can browse and a signed-in customer can request an available service.
 
 ### 1. Start as the owner
 
 1. Open Admin in a private browser profile you control. The launch page waits for the free server to wake. On a slow connection, let it retry before reloading.
 2. Enter the owner email and the private setup password. The first successful check reveals a new-password field. Enter the setup password again, choose a unique password of at least 12 characters and press **Save and sign in**. Store it in a password manager. The setup password stops working after the owner record is created. Six attempts can cause a five-minute wait.
 3. Open **Account settings → Sign-in & Sarvam settings** to manage the optional integrations in section 4. Keep the owner password private. There is no automated password reset in this pilot.
-4. Open a locality. Verify its name, mandal and PIN before enabling a service. Link only villages that can reasonably be reached. Review new coverage requests. A new locality must be opened before it can receive bookings.
+4. Open a locality. Verify its name, mandal and PIN before enabling a service. Check **Village centre** against a local public landmark. The centre is used to recommend places within a provider's travel radius. Manual links remain for providers using the older travel setup. Review new coverage requests. A new locality must be opened before it can receive bookings.
 5. Confirm contact details and permission before listing a health centre or ASHA worker. ASHA contacts have a 90-day listing window and require customer sign-in. A health contact opens the device dialler. This feature does not provide diagnosis or book a clinical visit.
 
 ### 2. Publish the first offer
 
 1. Open Provider. With email registration enabled, select **New here? Create account**. Enter an email, a unique password of at least 10 characters and an Indian mobile number. For a Google-enabled site, enter the number before pressing the Google button.
-2. Open **My services → Become a provider**. Choose a skill such as House help. Set a base village, a price per unit, experience, travel area, start times and days off. Review the service rules and submit. Repeat for each skill.
+2. Open **My services → Become a provider**. Choose a skill such as House help. Set a base village, a price per unit, experience, travel area, start times and days off. Review the service rules and submit. Try **0 km** for base only or **15 km** for nearby villages. Review the list and uncheck any village you cannot reach. Save separately for each skill. Use **Areas & hours** to adjust an existing service.
 3. Check the pending application under Admin → **Provider checks**. Verify identity and work ability outside the app. Record approval only when satisfied. The listing then becomes eligible at its current rate. Check that the provider has enabled availability. For compost, add stock in bags.
 4. Admin can close the village, disable individual services, unlink a route or suspend a listing. Those changes restrict new work. Review already confirmed jobs separately.
-5. Ordinary providers select a base village or linked neighbours. Tractor, harvester, goods and tractor-trolley listings can also select places two approved links away. The provider can choose a smaller area. These rules use approved village connections. They do not estimate road distance.
+5. For new listings, select a base and a radius between 0 and 200 km. Only villages you select are saved. Older listings keep their approved links until you enter a radius. Distances use village centres. Check the road, hours and travel cost before agreeing.
 
 ### 3. Book and complete the work
 
-1. Open Customer. Set the **service address** using a village, locality, PIN, current location or manual entry. Confirm the locality and landmark, even if ordering from a different city. Choose an area with an approved offer. For example, Wanaparthy works only when someone actually offers the selected service there.
+1. Open Customer. Select **Wanaparthy 509103** for that town, or choose your own village. If an open area has no offer for the selected service, use **Request a provider here**. After sign-in, confirm on the service page. This can be withdrawn. Admin sees a count. There is no reservation until an actual provider is selected. Set the **service address** using a village, locality, PIN, current location or manual entry. Confirm the locality and landmark, even if ordering from a different city. Choose an area with an approved offer. For example, Wanaparthy works only when someone actually offers the selected service there.
 2. Choose a service, quantity, scope and available start time. For House help, include the floors and tasks. For compost, choose collection or an available tractor trip after shop pickup. Both portions must be available. They appear as separate work items.
 3. Review the total and address. If booking for another person, confirm their consent. Sign in or create an account to submit. You can review terms before agreeing. The booking service rechecks stock, time, price and coverage. If price or availability changed, select a valid option again.
 4. Provider opens **Requests** or the new-work panel under **My services**, reviews the job and accepts, proposes terms or declines. An enquiry becomes a quote, which Customer confirms. Use private messages for scope. Audio uses browser microphones and WebRTC. Both parties must be online. Phone numbers stay out of ordinary order messages.
 5. Provider records departure, starts near the scheduled time and marks completion. Customer inspects the work and confirms or raises an issue. Admin can review a dispute. Pay the provider directly after completion. Customer records payment and Provider acknowledges cash to generate a receipt. The customer can then rate the job.
 
-**Troubleshooting.** Active screens check for changes about every 3.5 seconds and on return to the app. While editing, a refresh prompt protects unfinished work. If an offer is missing, check approval, availability, the selected village and route, date, quantity, slot and stock. Saving a service alone does not approve it. If disconnected, reopen the launch links, wait for the server and check Bookings before retrying. Old local orders are not imported. The app starts without fictional orders or workers.
+**Troubleshooting.** The app uses a live revision stream, automatic reconnection, periodic checks and refresh on return to the app. While editing, a refresh prompt protects unfinished work. If an offer is missing, check approval, availability, the selected village and route, date, quantity, slot and stock. Saving a service alone does not approve it. If disconnected, reopen the launch links, wait for the server and check Bookings before retrying. Old local orders are not imported. The app starts without fictional orders or workers.
 
 ### 4. Connect Google and Sarvam
 
-Both integrations are optional for email booking and were tested with **simulated** responses. Actual accounts, API access and credits require the owner. Do not share passwords or keys in a message or public repository.
+Both integrations are optional for email booking. The release tests use simulated identities and model responses. A production setup requires a valid client ID, approved origin and authorized API credits. Do not share passwords or keys in a message or public repository.
 
 **Google sign-in**
 
@@ -86,7 +90,7 @@ The browser checks use Linux Chrome at `/usr/bin/google-chrome` and OpenSSL for 
 1. `web-test/src/core.js` defines the service catalogue, village graph, schedule checks, quantities, payment stages and role-filtered views. `src/app.js`, `portal.js` and `src/orders.js` render the three journeys.
 2. `web-test/build-web.cjs` assembles each role page. Customer includes the local postal data and map tools. After modifying browser sources run `node web-test/build-web.cjs` and commit the generated HTML with the source.
 3. Customer is served statically. The Provider service serves the separate provider interface. The Admin service hosts the owner UI and the shared API. `private/operator.cjs` limits allowed browser origins. `private/auth.cjs` and `private/google.cjs` issue role-scoped sessions. The session cookie for Admin is HTTP-only. The other roles keep their session identifiers in browser session storage.
-4. `private/market.cjs` checks the authenticated role and command. `private/store.cjs` stores accounts, sessions, encrypted integration settings, quota counters and a versioned marketplace record in PostgreSQL. Concurrent changes recheck the revision. Recent repeated commands reuse their result. In-memory SQLite is for automated checks.
+4. `private/market.cjs` checks the authenticated role and command. `private/store.cjs` stores accounts, sessions, encrypted integration settings, quota counters and indexed places, provider listings, bookings and task leases in PostgreSQL. Each write checks the current state under the revision lock. Recent repeated commands reuse their result. In-memory SQLite is for automated checks.
 5. `connect.js` fetches changed views. An Admin browser has no relay duties. `private/assistant.cjs` mediates external model calls. Voice call signalling is transient. Browser-to-browser audio can fail on restrictive networks without a TURN relay. Messages remain an alternative.
 6. `web-launchers/build.sh` rebuilds Android launchers with Android SDK 35, build tools, Java, OpenSSL, zip and an SVG renderer. It uses temporary signing material. Run the build on a private development machine and check signatures with `apksigner verify`.
 7. The existing Render services deploy manually. Deploy the shared API before changing clients, using the same tested commit. Preserve environment settings. The blueprint describes the existing Admin database connection. Do not create a duplicate service by applying it as a new stack. Run the signed-out check against the exact client release.

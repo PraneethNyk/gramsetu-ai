@@ -4,7 +4,7 @@
 
 [29 December hackathon entry and verification evidence](HACKATHON-2026.md)
 
-## GramSetu 5 · Connected pilot
+## GramSetu 6 · Connected village marketplace
 
 | Role | Open in browser | Android 8+ |
 | --- | --- | --- |
@@ -16,11 +16,15 @@
 
 All three apps use one marketplace. An Admin browser can be closed after setup. No invite link, access code or device pairing is required. The Android packages are test-signed online launchers that open the role sites through a browser. Earlier offline builds do not sync with this release.
 
+**Wanaparthy** uses PIN **509103**. An open village with no available listings now has a next step. Choose a service, sign in and select **Request a provider here**. Admin sees the number of requests per service and village. The customer can withdraw at any time. This does not create a booking.
+
+[Local setup and recovery](ops/OPERATIONS.md) · [API reference](ops/API.md) · [Load and release evidence](ops/VERIFICATION.md) · [Village launch guide](ops/FIELD.md)
+
 ### Make the first service bookable
 
 1. **Admin** signs in with the private owner email and setup password. Set a new password of at least 12 characters at first sign-in. Check that the village and service are open.
-2. **Provider** creates an account with mobile number, opens **My services → Become a provider**, chooses a skill, sets a price, selects villages and hours and applies. Shop listings also need stock.
-3. **Admin** independently checks identity and skill, then approves under **Provider checks**. A pending application remains private.
+2. **Provider** creates an account with mobile number, opens **My services → Become a provider**, chooses a skill, sets a price and a travel radius, reviews the suggested villages, deselects unsuitable routes, chooses hours and applies. Shop listings also need stock.
+3. **Admin** independently checks identity and skill, then approves under **Provider checks**. A pending application remains private. Admin can inspect live supply and adjust the village centre. Open both the base village and the destination for that service.
 4. **Customer** selects the same area, chooses a matching time, reviews the price and signs in to book. The provider can discuss conditions and quote. Changes require customer agreement. Use **Requests** and **Bookings** to follow the work.
 
 A new database contains service definitions and eight initial localities, with no invented providers or bookings. Searching another area is supported. Availability depends on the actual provider roster and the Admin's coverage settings.
@@ -36,7 +40,7 @@ A new database contains service definitions and eight initial localities, with n
 
 [Operating guide, setup and recovery](three%20APKs/README.md) · [Marketplace rules](web-test/src/core.js) · [Shared API](web-test/private/market.cjs) · [Sarvam integration](web-test/private/assistant.cjs) · [Test runs](https://github.com/PraneethNyk/gramsetu-ai/actions)
 
-The pilot records payment directly between customer and provider. There is no subscription, payroll, card collection or automatic payout. Before expanding coverage, review support capacity, provider vetting, identity recovery, consent, data retention, signing keys and long-term hosting. No third-party AI calls or real-user research are implied by the automated tests.
+The pilot records payment directly between customer and provider. There is no subscription, payroll, card collection or automatic payout. Before expanding coverage, review support capacity, provider vetting, identity recovery, consent, data retention, signing keys and long-term hosting. See the verification record for separate offline, simulated and prior authenticated checks.
 
 <details>
 <summary>Historical hackathon work and archived single-device builds</summary>

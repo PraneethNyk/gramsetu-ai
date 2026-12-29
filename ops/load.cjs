@@ -58,6 +58,14 @@ async function test(n){
    })
    req.on('error',no);req.end(JSON.stringify({area:db.places[i%8].id,rev:1}))
   })))
+  // Optional steady-state connection pool. Establish sockets before the timed interval.
+  const warm=process.env.QA_WARM==='yes'
+  if(warm){
+   await Promise.all(tokens.slice(0,n).map((_,i)=>new Promise((ok,no)=>{
+    http.get({host:'127.0.0.1',port:ports[Math.floor(i/7)%ports.length],agent,path:'/livez'},r=>{r.resume();r.once('end',()=>r.statusCode===200?ok():no(Error('warmup'))) }).on('error',no)
+   })))
+   await wait(250)
+  }
   const outcomes=[],sizes=[],bad={},last=Array(n).fill(1),catalog=Array(n).fill(1)
   let inFlight=0,peak=0
   function send(i,k){
@@ -90,7 +98,7 @@ async function test(n){
    }
   }))
   const duration=performance.now()-start,t=outcomes.map(x=>x.t)
-  console.log(JSON.stringify({users:n,streams:streams.filter(r=>!r.destroyed).length,period,rounds,apiProcesses:count||'inline',requests:t.length,seconds:+(duration/1000).toFixed(2),rps:Math.round(t.length*1000/duration),peakRequests:peak,errors:bad,errPct:+(Object.values(bad).reduce((a,x)=>a+x,0)*100/t.length).toFixed(3),p50:pct(t,.5),p95:pct(t,.95),p99:pct(t,.99),writeP95:pct(outcomes.filter(x=>x.write).map(x=>x.t),.95),fullP95:pct(outcomes.filter(x=>x.fresh).map(x=>x.t),.95),mb:Math.round(sizes.reduce((a,x)=>a+x,0)/1e6)}))
+  console.log(JSON.stringify({users:n,warm,streams:streams.filter(r=>!r.destroyed).length,period,rounds,apiProcesses:count||'inline',requests:t.length,seconds:+(duration/1000).toFixed(2),rps:Math.round(t.length*1000/duration),peakRequests:peak,errors:bad,errPct:+(Object.values(bad).reduce((a,x)=>a+x,0)*100/t.length).toFixed(3),p50:pct(t,.5),p95:pct(t,.95),p99:pct(t,.99),writeP95:pct(outcomes.filter(x=>x.write).map(x=>x.t),.95),fullP95:pct(outcomes.filter(x=>x.fresh).map(x=>x.t),.95),mb:Math.round(sizes.reduce((a,x)=>a+x,0)/1e6)}))
  }finally{
   streams.forEach(s=>s.destroy());agent.destroy();srv?.stopEvents?.();srv?.close();await Promise.all(replicas.map(c=>new Promise(done=>{if(c.exitCode!=null)return done();c.once('exit',done);if(c.connected)c.disconnect()})))
   await store?.close();await pg.end()
