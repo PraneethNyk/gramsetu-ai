@@ -96,6 +96,7 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
   const row=await one(`SELECT a.id,a.mobile,cl.rev,cl.catalog,
   (SELECT MAX(rev) FROM gs_touches WHERE scope IN ('catalog','user:'||a.id,?)) AS touched,
   (SELECT data FROM gs_settings WHERE slot=1) AS settings,
+  ARRAY(SELECT json_build_array(i.area,i.service)::text FROM gs_interest i WHERE i.account=a.id) AS wanted,
   ARRAY(SELECT j.body FROM gs_jobs j WHERE j.${field}=a.id ORDER BY j.created DESC) AS jobs,
   ARRAY(SELECT json_build_array(r.id,r.body)::text FROM gs_rooms r JOIN gs_jobs j ON j.id=r.id
   WHERE r.recipient=a.id AND r.expires>? AND j.blocking=1 AND (j.customer=a.id OR j.worker=a.id)) AS calls
@@ -139,6 +140,8 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
   const cached=me.role==='customer'&&area&&jobs.length===0
   const view=GS.view({rev,places,listings:cached?[]:listings,jobs,blocks,events},me,delta)
   if(!delta&&cached)view.listings=catalogData.publicAreas.get(area)||[]
+  if(me.admin)view.interest=await sql('SELECT area,service,COUNT(*) AS count FROM gs_interest GROUP BY area,service ORDER BY count(*) DESC')
+  else if(me.signedIn&&me.role==='customer')view.interest=preload?preload.wanted.map(x=>{const [area,service]=JSON.parse(x);return {area,service}}):await sql('SELECT area,service FROM gs_interest WHERE account=?',[me.id])
   if(delta){delete view.listings;delete view.places}
   else view.catalog=v
   return view
@@ -152,6 +155,20 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
    const [r]=await q('SELECT body FROM gs_replays WHERE actor=? AND replay=?',[me.id,key])
    if(r){const saved=JSON.parse(r.body);check(saved.fp===fp,'duplicate');return saved.result}
    const {places,listings,byId}=await catalog(q,clock.catalog)
+   if(c.op==='interest'){
+    check(me.role==='customer'&&me.signedIn,'forbidden')
+    const place=GS.by(places,c.area)
+    check(place&&!place.requested&&GS.item(c.service)&&typeof c.active==='boolean')
+    if(c.active){
+     check(GS.enabled({places},c.area,c.service),'range')
+     await q('INSERT INTO gs_interest VALUES(?,?,?) ON CONFLICT(account,area,service) DO NOTHING',[me.id,c.area,c.service])
+    }else await q('DELETE FROM gs_interest WHERE account=? AND area=? AND service=?',[me.id,c.area,c.service])
+    const rev=clock.rev+1
+    await q("INSERT INTO gs_touches(scope,rev) VALUES ('all',?),(?,?) ON CONFLICT(scope) DO UPDATE SET rev=excluded.rev",[rev,'user:'+me.id,rev])
+    await q('UPDATE gs_clock SET rev=? WHERE slot=1',[rev])
+    await t.replay(q,{actor:me.id,key,fp,result:c.active})
+    return c.active
+   }
    const catOp=['place','centre','link','health','addArea','requestArea','switch','apply','verify','roster','availability','stock'].includes(c.op)
    const db={rev:clock.rev,seq:clock.seq,places:catOp?structuredClone(places):places,listings:[],jobs:[],events:[]}
    const ids=new Set()

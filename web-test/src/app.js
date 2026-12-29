@@ -174,13 +174,27 @@ function openService(id,n=1,replace=''){
  if(replace||!cart.length)date=GS.getDays().includes(job(replace)?.date)?job(replace).date:GS.day(1)
  hour=GS.times.find(h=>avail(h).length)||7;pid='';navigate('detail')
 }
+function interestUI(unlisted){
+ const here=chosen()
+ const saved=d.interest?.some(r=>r.service===service&&r.area===here?.id)
+ if(!here||replacing||!saved&&(!unlisted||!GS.enabled(d,here.id,service)))return ''
+ return box(h(saved?t('Request recorded|అభ్యర్థన నమోదైంది|अनुरोध दर्ज है'):t('Need this in your village?|మీ గ్రామంలో ఈ సేవ కావాలా?|आपके गाँव में यह सेवा चाहिए?'))+
+ hint(t('Admin sees demand by village and service only. No booking or payment. Check here for new providers.|నిర్వాహకులకు గ్రామం, సేవ వారీగా సంఖ్య మాత్రమే చూపిస్తాం. బుకింగ్, చెల్లింపు ఉండవు.|प्रशासन को गाँव और सेवा की गिनती दिखती है। कोई बुकिंग या भुगतान नहीं।'))+
+ btn('interest',saved?t('Withdraw request|అభ్యర్థన తీసేయండి|अनुरोध हटाएँ'):t('Request a provider here|సేవాదారుని కోరండి|यहाँ प्रदाता माँगें'),saved?'full':'primary full',saved?'remove':'add'),'stack')
+}
+function demandUI(){
+ const rows=d.interest||[]
+ if(!rows.length)return ''
+ return box(h(t('Village service requests|గ్రామ సేవా అభ్యర్థనలు|गाँव की सेवा माँग'))+hint(t('People interested, no bookings yet|ఆసక్తి మాత్రమే, బుకింగ్ కాదు|रुचि, बुकिंग नहीं'))+
+ rows.map(r=>btn('zone','<span class="wide">'+label(r.area)+hint(sname(r.service))+'</span>'+tag(e(r.count))+' ›','left full',r.area)).join(''),'stack')
+}
 function detailUI(){const s=GS.item(service),list=avail(hour),rep=job(replacing)
  if(!list.some(l=>l.id===pid))pid=list[0]?.id||''
  const chosenL=listing(pid)
  const paused=!rep&&chosen()?.open&&!GS.enabled(d,active.area,service)
- const unlisted=!rep&&!d.listings.some(l=>l.service===service&&l.areas.includes(active?.area)&&GS.allowed(d,l).includes(active?.area))
+ const unlisted=!rep&&!d.listings.some(l=>l.service===service&&(l.stock==null||l.stock>0)&&l.areas.includes(active?.area)&&GS.allowed(d,l).includes(active?.area))
  return (rep?box(t('New request for |మళ్లీ బుకింగ్ |नया अनुरोध ')+rep.id+' · '+label(rep.area)+' · '+money(rep.total),'notice'):placeButton())+
- title(t(s.title))+(!rep?locationStatus():'')+hint(t(s.scope))+(speech?box('“'+e(speech)+'”','ok'):'')+
+ title(t(s.title))+(!rep?locationStatus():'')+hint(t(s.scope))+interestUI(unlisted)+(speech?box('“'+e(speech)+'”','ok'):'')+
  box(line('<b>'+t('Quantity|పరిమాణం|मात्रा')+' · '+unit(service)+'</b>',rep?'<b>'+qty+'</b>':box(btn('qty','−','',-1)+'<b>'+qty+'</b>'+btn('qty','＋','',1),'row'),'row')+
  hint(t('Choose a day and start time · IST|తేదీ, సమయం ఎంచుకోండి|दिन और समय चुनें · IST'))+
  box(GS.getDays().map(x=>btn('date',fmt(x),x===date?'on':'',x)).join(''),'scroll')+
@@ -298,7 +312,7 @@ function adminUI(){
  let ls=d.listings.filter(l=>l.status!=='rejected'),pending=ls.filter(l=>l.status==='pending')
  return line(title(T('adminName')),btn('refresh',T('refresh'),'compact'))+go('device',t('Account settings|ఖాతా|खाता'),'primary full')+
  box(line(tag(activeAreas().length+' '+T('live')),tag(pending.length+' '+state('pending')),'row')+hint(t('Pausing coverage stops new orders. Review existing jobs separately.|కొత్త ఆర్డర్లు ఆగుతాయి. పాత పనులు వేరుగా చూడండి.|नए अनुरोध रुकेंगे। पुराने काम अलग से देखें।')),'box t2')+
- h(t('Provider checks|సేవాదారు తనిఖీ|प्रदाता जाँच'))+
+ demandUI()+h(t('Provider checks|సేవాదారు తనిఖీ|प्रदाता जाँच'))+
  (ls.length?ls.map(l=>box(line('<b>'+e(l.name)+'</b>',tag(state(l.status)))+sname(l.service)+' · '+money(l.price)+' / '+unit(l.service)+hint(label(l.base)+' · '+l.areas.map(label).join(', ')+' · '+l.exp+' yr')+dial(l.phone)+
  (l.status==='approved'?btn('suspend',ad('suspend'),'danger',l.id):check('verify'+l.id,ad('verify'))+line(btn('approve',ad('approve'),'primary wide',l.id),l.status==='pending'?btn('reject',ad('reject'),'wide',l.id):'')))).join(''):hint(T('empty')))+
  h(t('Disputes & settlements|ఫిర్యాదులు, చెల్లింపులు|विवाद और भुगतान'))+jobList(d.jobs.filter(j=>j.state==='hold'||(j.method==='platform'&&['sent','funded'].includes(j.state))))+
@@ -359,6 +373,10 @@ async function action(k,x){
  case 'edit':placeDraft={...saved[+x]};nearby=[];return navigate('address')
  case 'saved':return useAddress(saved[+x])
  case 'forget':if(ask()){saved=saved.filter(z=>z.key!==x);save(key(),saved);active=saved[0];resetBasket();navigate('location')}return
+ case 'interest':{
+  if(!me.signedIn)return gate('detail')
+  await change({op:'interest',area:active.area,service,active:x==='add'});return render()
+ }
  case 'requestArea':{if(!me.signedIn)return gate('home');const q=await change({op:'requestArea',name:tIndex(active.name),mandal:active.mandal,pin:active.pin});active.area=q;save(key(),saved);return render()}
  case 'map':keepPlace();mapPoint=placeDraft.point||placeDraft.approx||[22.35,78.7];zoom=placeDraft.point?17:placeDraft.approx?12:4;return navigate('map')
  case 'clearPoint':keepPlace();delete placeDraft.point;return render()

@@ -37,6 +37,7 @@ jobs:
           node web-test/private/check.cjs
           node web-test/build-web.cjs --check
           node ops/quality.cjs
+          node ops/stream.cjs
           NODE_PATH="$PWD/web-test/node_modules" PGQA="$GS_CI_STORE" node ops/verify.cjs
       - name: Round-trip a session-free snapshot of isolated PostgreSQL data
         env:

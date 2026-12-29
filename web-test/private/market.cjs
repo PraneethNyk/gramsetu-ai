@@ -4,7 +4,7 @@ const {check,accounts,digest}=require('./auth.cjs')
 const {randomBytes}=require('node:crypto')
 const random=n=>randomBytes(n).toString('hex')
 const permissions={
- customer:['order','requestArea','cancel','replace','agree','complete','paidByUser','rate','message','issue'],
+ customer:['interest','order','requestArea','cancel','replace','agree','complete','paidByUser','rate','message','issue'],
  provider:['apply','roster','availability','stock','accept','decline','counter','go','start','finish','release','message','issue','requestArea'],
  admin:['centre','place','link','switch','verify','addArea','health','resolve','verifyFunds','release']
 }

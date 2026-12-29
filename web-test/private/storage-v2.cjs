@@ -25,6 +25,8 @@ const ddl=[
  'CREATE TABLE IF NOT EXISTS gs_limits(bucket TEXT PRIMARY KEY, n INTEGER NOT NULL, expires BIGINT NOT NULL)',
  'CREATE INDEX IF NOT EXISTS gs_expiries ON gs_limits(expires)',
  'CREATE TABLE IF NOT EXISTS gs_costs(day TEXT NOT NULL, product TEXT NOT NULL, calls INTEGER DEFAULT 0, micros BIGINT DEFAULT 0, PRIMARY KEY(day,product))',
+ 'CREATE TABLE IF NOT EXISTS gs_interest(account TEXT NOT NULL REFERENCES gs_accounts(id),area TEXT NOT NULL,service TEXT NOT NULL,PRIMARY KEY(account,area,service))',
+ 'CREATE INDEX IF NOT EXISTS gs_need ON gs_interest(area,service)',
  'CREATE TABLE IF NOT EXISTS gs_tasks(topic TEXT PRIMARY KEY, due BIGINT NOT NULL, tries INTEGER NOT NULL, lease TEXT, body TEXT)',
  'CREATE INDEX IF NOT EXISTS gs_queue ON gs_tasks(due)'
 ]
