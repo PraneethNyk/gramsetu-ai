@@ -38,7 +38,11 @@ async function main(){
    page.on('dialog',async d=>{dialogs.push(d.type());await d.dismiss()})
    await page.addInitScript(()=>{
     window.Audio=class{async play(){}pause(){}}
-    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}})
+    window.micRequests=0
+    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{
+     window.micRequests++
+     return {getTracks:()=>[{stop(){}}]}
+    }}})
     window.MediaRecorder=class {
      start(){this.state='recording';this.mimeType='audio/webm'}
      stop(){this.state='inactive';this.ondataavailable({data:new Blob(['fixture'])});this.onstop()}
@@ -70,7 +74,7 @@ async function main(){
    await page.goto(db.origins[role]+'/')
    if(role==='customer'){
     await page.waitForFunction(()=>d.rev>0)
-    await page.locator('[data-act=signIn]').first().click()
+    await page.click('.bar [data-arg=jobs]')
    }
    await page.locator('#localIdentity').waitFor()
    assert.equal(await page.locator('[data-act=authMode], #accountPhone').count(),0)
@@ -112,9 +116,20 @@ async function main(){
    }
    await page.waitForFunction(()=>me?.signedIn&&!isAuth()&&!netBusy)
    assert.equal(await page.locator('.authSheet').count(),0)
+   assert.equal(await page.evaluate(()=>screen),role==='customer'?'jobs':'work')
    console.log('PASS Google-first enrolment, validation retry, mobile keyboard and dark OS preference',role)
-   await page.reload()
-   await page.waitForFunction(()=>me?.signedIn&&callReady&&!isAuth())
+   // A cold server must not offer another Google login during restoration.
+   let release
+   const paused=new Promise(ok=>release=ok)
+   await page.route('**/api/sync',async route=>{await paused;await route.continue()},{times:1})
+   try{
+    await page.reload()
+    await page.locator('.loginLoading[aria-busy=true]').waitFor()
+    assert.equal(await page.locator('[data-act=signIn],#googleBtn,#accountEmail,#accountPhone').count(),0)
+   }finally{release()}
+   await page.waitForFunction(()=>me?.signedIn&&callReady&&!isAuth()&&!netBusy)
+   assert.equal(await page.locator('.authSheet').count(),0)
+   console.log('PASS delayed session restoration without duplicate sign-in',role)
    if(role==='customer'){
     await page.click('[data-act=pickArea][data-arg=wana]')
     await page.fill('#landmark','Community centre')
@@ -131,7 +146,16 @@ async function main(){
      visualViewport.dispatchEvent(new Event('resize'))
     })
     await page.waitForFunction(()=>document.documentElement.classList.contains('typing')&&document.getElementById('question').getBoundingClientRect().top>=0&&document.querySelector('form[data-submit=guideAsk] button.primary').getBoundingClientRect().bottom<=315)
-    await page.evaluate(()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))})
+    // Some Android keyboards also pan the visible region toward the bottom.
+    await page.evaluate(()=>{
+     Object.defineProperty(visualViewport,'offsetTop',{value:372,configurable:true})
+     visualViewport.dispatchEvent(new Event('resize'))
+    })
+    await page.waitForFunction(()=>document.documentElement.style.getPropertyValue('--covered')==='53px'&&
+     document.getElementById('question').getBoundingClientRect().top>=372&&
+     document.querySelector('form[data-submit=guideAsk] button.primary').getBoundingClientRect().bottom<=687)
+    assert.equal(await page.locator('.bar:visible').count(),0)
+    await page.evaluate(()=>{delete visualViewport.height;delete visualViewport.offsetTop;visualViewport.dispatchEvent(new Event('resize'))})
     await page.waitForFunction(()=>!document.documentElement.classList.contains('typing'))
     const explain='form[data-submit=guideAsk] button.primary'
     await page.click(explain)
@@ -157,6 +181,7 @@ async function main(){
      await page.waitForFunction(()=>document.getElementById('find')?.value==='plumber')
     }
     assert.deepEqual(calls.slice(3),['speech-to-text','speech-to-text'])
+    assert.equal(await page.evaluate(()=>micRequests),3)
     await page.click('.bar [data-arg=more]')
     await page.click('[data-act=privacy]')
     assert.equal(await page.evaluate(()=>aiMode()),'off')
@@ -176,6 +201,21 @@ async function main(){
    await page.waitForFunction(()=>me?.signedIn&&!isAuth()&&!netBusy)
    assert.equal(await page.locator('#accountPhone,.authSheet').count(),0)
    assert.equal(await page.evaluate(()=>aiMode()),'')
+   if(role==='customer'){
+    await page.click('[data-act=sarvamMic]')
+    await page.click('#shareOff')
+    await idle()
+    await page.click('[data-act=sarvamMic]')
+    assert.equal(await page.locator('#sarvamChoice').count(),0)
+    assert.equal(await page.evaluate(()=>micRequests),3)
+    assert.equal(calls.length,5)
+    await page.route('**/api/sync',route=>route.abort(),{times:1})
+    await page.reload()
+    await page.click('[data-act=retryLogin]')
+    await page.waitForFunction(()=>me?.signedIn&&!isAuth()&&!netBusy)
+    assert.equal(await page.evaluate(()=>aiMode()),'off')
+    console.log('PASS voice-first decline avoids microphone use and survives interrupted reload')
+   }
    assert.deepEqual(errors,[])
    assert.deepEqual(dialogs,[])
    console.log('PASS simulated Google UI, persisted session, revocation, one-step return and zero dialogs',role)

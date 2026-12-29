@@ -154,8 +154,8 @@ async function retryLogin(note=''){
  if(finishingSession)return finishSignIn()
  resetLogin();authNote=note;render();await getLogin()
 }
-async function finishSignIn(){
- finishingSession=true
+async function finishSignIn(resuming=false){
+ finishingSession=true;authNote='';render()
  try{
   const result=await wire('sync')
   if(!result.me?.signedIn||!result.view)throw Error('locked')
@@ -171,12 +171,12 @@ async function finishSignIn(){
   resetLogin()
   const dest=nextView&&nextView!=='signin'?nextView:landing
   nextView='';navigate(dest)
-  toast(t('Signed in successfully|సైన్ ఇన్ అయ్యారు|साइन इन हो गया'))
+  if(!resuming)toast(t('Signed in successfully|సైన్ ఇన్ అయ్యారు|साइन इन हो गया'))
  }catch(err){
   if(err.message==='locked'){
-   remember('');finishingSession=false;return retryLogin(t(authError.locked))
+   clearSarvamChoice();remember('');finishingSession=false;return retryLogin(t(authError.locked))
   }
-  authNote=t('Signed in. Could not load your account. Retry here.|సైన్ ఇన్ అయ్యారు. ఖాతా కోసం మళ్లీ ప్రయత్నించండి.|साइन इन हुआ। खाता खोलने के लिए फिर कोशिश करें।')
+  authNote=t('Could not load your account. Check your connection and try again.|ఖాతా లోడ్ కాలేదు. ఇంటర్నెట్ చూసి మళ్లీ ప్రయత్నించండి.|खाता नहीं खुला। इंटरनेट जाँचकर फिर कोशिश करें।')
   render()
  }
 }
@@ -226,6 +226,14 @@ async function boot(){
  if(location.hash)history.replaceState(null,'',location.pathname+location.search)
  if(customer){
   d={rev:-1,places:[],listings:[],blocks:[],jobs:[],events:[]};me={role:ROLE,signedIn:false,id:'visitor'}
+ }
+ // Never offer a second Google login while a saved session is being checked.
+ // A failed connection can retry the same session, including after a reload.
+ if(!admin&&session){
+  screen='signin'
+  return run(()=>finishSignIn(true))
+ }
+ if(customer){
   readAddresses();render()
  }else{render();if(!admin)getLogin()}
  try{
@@ -236,7 +244,7 @@ async function boot(){
   if(!customer&&me.signedIn)screen=landing
   if(isAuth()&&customer&&!me?.signedIn)return
   if(screen==='signin'&&me?.signedIn){screen=nextView||landing;nextView='';resetLogin()}
-  if(!document.querySelector('main input:focus,main textarea:focus')&&(customer||me?.signedIn))render()
+  if(me.signedIn||(customer&&!document.querySelector('main input:focus,main textarea:focus')))render()
  }catch(err){
   if(err.message==='locked'){
    if(me?.signedIn||netBusy||finishingSession)return

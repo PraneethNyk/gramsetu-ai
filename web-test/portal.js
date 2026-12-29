@@ -15,6 +15,7 @@ function phoneField(){
 function authUI(){
  const back=customer&&!finishingSession?btn('back',icon('back',20)+T('back'),'flat compact'):''
  const notice='<p id="authNote" role="status" aria-live="polite">'+e(authNote)+'</p>'
+ if(finishingSession&&!authNote)return box('<div class="loginLoading" role="status" aria-busy="true">'+t('Opening your account…|మీ ఖాతా తెరుస్తున్నాం…|आपका खाता खुल रहा है…')+'</div>','box authSheet')
  if(finishingSession)return box(title(t('Open your account|మీ ఖాతా తెరవండి|खाता खोलें'))+notice+btn('retryLogin',t('Try again|మళ్లీ ప్రయత్నించండి|फिर कोशिश करें'),'primary full'),'box authSheet')
  if(profileTicket)return back+box('<span class="verifiedLabel">✓ '+t('Google account confirmed|Google ఖాతా నిర్ధారణ అయింది|Google खाता सत्यापित')+'</span>'+
   title(t('Add your mobile number|మీ మొబైల్ నంబర్ ఇవ్వండి|अपना मोबाइल नंबर जोड़ें'))+

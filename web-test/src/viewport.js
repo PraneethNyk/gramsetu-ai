@@ -11,8 +11,10 @@
   const el=field(),top=vv?.offsetTop||0,height=vv?.height||innerHeight
   if(Math.abs(innerWidth-width)>70){width=innerWidth;full=innerHeight}
   if(!el)full=innerHeight
+  // Android can pan the visual viewport up to the end of the page. Its
+  // height still shrinks even when there is no covered space below it.
   const hidden=Math.max(0,innerHeight-top-height)
-  const open=!!el&&(hidden>75||full-innerHeight>75)
+  const open=!!el&&(full-innerHeight>75||(innerHeight-height>75&&(vv?.scale||1)<=1.01))
   root.classList.toggle('typing',open)
   root.style.setProperty('--covered',open?Math.ceil(hidden)+'px':'0px')
   root.style.setProperty('--usable',Math.floor(height)+'px')
