@@ -504,9 +504,11 @@ function gps(){
  navigator.geolocation.getCurrentPosition(r=>{
   if(start!==screen)return
   const pt=[r.coords.latitude,r.coords.longitude];placeDraft.point=pt
-  indexPost();let rows=[]
-  for(const row of postIndex){let [name,pin,mandal,state,y,x]=row.split('|');if(Math.abs(y-pt[0])<.45&&Math.abs(x-pt[1])<.45)rows.push({name,pin,mandal,state,dist:(y-pt[0])**2+(x-pt[1])**2})}
-  nearby=rows.sort((a,b)=>a.dist-b.dist).slice(0,9);toast('');navigate('address')
+  indexPost()
+  const local=d.places.filter(p=>p.open&&GS.point(p)).map(p=>({...p,area:p.id,dist:GS.distance(pt,GS.point(p))})).filter(p=>p.dist<=40)
+  const rows=[]
+  for(const row of postIndex){let [name,pin,mandal,state,y,x]=row.split('|');if(Math.abs(y-pt[0])<.45&&Math.abs(x-pt[1])<.45&&!align({name,pin}))rows.push({name,pin,mandal,state,dist:GS.distance(pt,[+y,+x])})}
+  nearby=[...local.sort((a,b)=>a.dist-b.dist).slice(0,4),...rows.sort((a,b)=>a.dist-b.dist)].slice(0,9);toast('');navigate('address')
  },fail,{enableHighAccuracy:true,maximumAge:120000,timeout:15000})
 }
 function mapUI(){return title(t('Pin the exact spot|సరిగ్గా పిన్ పెట్టండి|सही जगह पिन लगाएँ'))+
@@ -764,7 +766,7 @@ async function action(k,x){
  case 'manual':placeDraft={};nearby=[];return navigate('address')
  case 'pickArea':{const p=area(x);placeDraft={...p,area:p.id,approx:GS.point(p)};nearby=[];return navigate('address')}
  case 'pick':placeDraft={...results[+x],approx:GS.point(results[+x])||results[+x].approx};nearby=[];return navigate('address')
- case 'near':{const o=nearby[+x];keepPlace();Object.assign(placeDraft,{name:o.name,mandal:o.mandal,pin:o.pin});return render()}
+ case 'near':{const o=nearby[+x];keepPlace();Object.assign(placeDraft,{name:o.name,mandal:o.mandal,pin:o.pin,area:o.area||''});return render()}
  case 'gps':return gps()
  case 'edit':placeDraft={...saved[+x]};nearby=[];return navigate('address')
  case 'saved':return useAddress(saved[+x])

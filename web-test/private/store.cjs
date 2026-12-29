@@ -78,9 +78,10 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
     areas.get(id).push(l)
    }
   }
+  const workersByArea=new Map([...areas].map(([id,ls])=>[id,new Set(ls.map(l=>l.owner))]))
   const publicAreas=new Map()
   for(const [id,rows] of areas)publicAreas.set(id,rows.map(({phone,opt,...l})=>l))
-  const result={places,listings,areas,byId,version,publicAreas}
+  const result={places,listings,areas,byId,version,publicAreas,workersByArea}
   if(!cache||cache.version<version)cache=result
   return result
  }
@@ -128,7 +129,11 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
    const l=catalogData.byId.get(j.provider)
    if(l&&!listings.includes(l))listings.push(l)
   }
-  const blocks=me.role==='customer'?await calendar(rev):jobs
+  let blocks=me.role==='customer'?await calendar(rev):jobs
+  if(me.role==='customer'&&area){
+   const workers=catalogData.workersByArea.get(area)
+   blocks=blocks.filter(b=>workers?.has(b.worker))
+  }
   const events=me.admin?t.rows(await sql('SELECT body FROM gs_events ORDER BY rev DESC,n DESC LIMIT 50')).reverse():[]
   const delta=known===v&&Number.isInteger(prev)&&prev>=v
   const cached=me.role==='customer'&&area&&jobs.length===0
