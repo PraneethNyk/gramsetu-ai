@@ -29,6 +29,18 @@ async function verify([role,base]){
   if(role!=='customer')return r.status===401&&obj.error==='locked'&&!obj.view
   return r.status===200&&obj.me.id==='visitor'&&!obj.me.signedIn&&obj.view?.rev>0&&!obj.view.jobs.length&&obj.view.listings.every(l=>!l.phone&&l.status==='approved'&&l.active)
  },{method:'POST',headers,body:'{}'})
+ if(role==='customer'){
+  const GS=require('./src/core.js')
+  await load(sites.admin+'/api/sync',(h,r)=>{
+   if(!r.ok)return false
+   const {view}=JSON.parse(h)
+   const p=GS.resolve(view,{name:'వనపర్తి',pin:'509103'})
+   if(!p||p.id!=='wana'||view.jobs.length||!Number.isInteger(view.catalog))return false
+   const visible=view.listings.filter(l=>l.areas.includes(p.id)&&GS.allowed(view,l).includes(p.id)&&GS.enabled(view,p.id,l.service)&&GS.enabled(view,l.base,l.service)&&(l.stock==null||l.stock>0))
+   console.log('PUBLIC Wanaparthy 509103 open',p.open,'visible in-stock listings',visible.length,'services',new Set(visible.map(l=>l.service)).size)
+   return true
+  },{method:'POST',headers,body:JSON.stringify({area:'wana'})})
+ }
  console.log('PASS deployed',role,'current UI and signed-out access policy')
 }
 Promise.all(Object.entries(sites).map(verify)).catch(e=>{console.error(e.message.slice(0,180));process.exitCode=1})
