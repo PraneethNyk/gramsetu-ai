@@ -1,0 +1,30 @@
+name: Verify current GramSetu adapter with Sarvam
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/market-sarvam.yml', 'tools/market-sarvam.cjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    timeout-minutes: 6
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get exact public revision
+        run: |
+          git clone --single-branch --branch main --depth=5 "https://github.com/$GITHUB_REPOSITORY.git" .
+          git checkout --detach "$GITHUB_SHA"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Ensure FFmpeg is available
+        run: |
+          if ! command -v ffmpeg; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Test three synthetic requests with the current marketplace adapter
+        env:
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+        run: node tools/market-sarvam.cjs
