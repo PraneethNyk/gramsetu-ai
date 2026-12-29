@@ -2,6 +2,8 @@
 
 **Book local work in English, తెలుగు or हिन्दी.** Select the village where someone needs help, agree on the scope with a provider and pay after the work is complete. The customer can book for a family member with their permission.
 
+[29 December hackathon entry and verification evidence](HACKATHON-2026.md)
+
 ## GramSetu 5 · Connected pilot
 
 | Role | Open in browser | Android 8+ |
