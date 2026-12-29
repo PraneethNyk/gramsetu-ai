@@ -17,6 +17,11 @@ async function main() {
     const route = new URL(url).pathname
     observed.push([route, response.status])
     console.log('Sarvam', route, response.status)
+    if (route === '/v2/chat/completions' && response.ok) {
+      const {choices} = await response.clone().json()
+      const result = choices?.[0]
+      console.log('Sarvam chat completion mode', result?.finish_reason, Boolean(result?.message?.content))
+    }
     return response
   }
   const assistant = createAssistant({
