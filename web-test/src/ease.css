@@ -27,6 +27,9 @@ main[data-page=home]>.planBox{background:#e5f5eb;gap:12px;border-color:#badcca}
 main[data-page=home] .tile{position:relative;border-color:#d9e8de;box-shadow:0 2px 5px #0a381908;line-height:1.35}
 .tile:after{content:'›';position:absolute;right:13px;top:9px;color:#16604e;font-size:1.3rem}
 .tile small,.box small,.ok small,.notice small{line-height:1.48}
+.dateGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.85rem),1fr));gap:8px}
+.dateGrid button{min-height:48px;min-width:0;line-height:1.35;white-space:normal;padding:9px 4px;margin:0}
+.dateGrid button.on,.times button.on{background:var(--brand);color:white}
 .jobActions{gap:10px}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;margin:0;list-style:none;gap:4px}
 .steps li{display:grid;justify-items:center;align-content:start;gap:4px;font-weight:650;color:#4a655d;font-size:.82rem;text-align:center;position:relative}

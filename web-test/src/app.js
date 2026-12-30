@@ -199,7 +199,7 @@ function detailUI(){const s=GS.item(service),list=avail(hour),rep=job(replacing)
  title(t(s.title))+(!rep?locationStatus():'')+hint(t(s.scope))+planReview()+
  box(line('<b>'+t('Quantity|పరిమాణం|मात्रा')+' · '+unit(service)+'</b>',rep?'<b>'+qty+'</b>':box(btn('qty','−','',-1)+'<b>'+qty+'</b>'+btn('qty','＋','',1),'row'),'row')+
  hint(t('Choose a day and start time · IST|తేదీ, సమయం ఎంచుకోండి|दिन और समय चुनें · IST'))+
- box(GS.getDays().map(x=>btn('date',fmt(x),!needsDay&&x===date?'on':'',x)).join(''),'scroll')+
+ box(GS.getDays().map(x=>btn('date',fmt(x),!needsDay&&x===date?'on':'',x)).join(''),'dateGrid')+
  box(GS.times.map(x=>btn('hour',time(x)+(avail(x).length?'':' —'),hour===x?'on':'',x)).join(''),'times'))+
  (needsDay?box(t('Please choose a day above.|పైన తేదీ ఎంచుకోండి.|ऊपर दिन चुनें।'),'notice'):!rep&&chosen()?.open&&!paused&&!list.length?interestUI(true):
  h(t('Choose a provider|సేవాదారుని ఎంచుకోండి|सेवा देने वाला चुनें'))+

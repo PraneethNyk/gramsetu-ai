@@ -47,6 +47,17 @@ def click(selector):
     wait.until(ready, selector)
 
 
+def pick_slot(day, hour, provider):
+    # Select the exact day and hour on the visible calendar. An automatically
+    # selected provider on a different day must never count as a successful test.
+    for field, value in [('date', day), ('hour', hour)]:
+        target = f'[data-act={field}][data-arg="{value}"]'
+        click(target)
+        visible(target+'[aria-pressed=true]')
+    shows('[data-act=provider][aria-pressed=true]', provider)
+    fit()
+
+
 def enter(selector, value):
     element = visible(selector)
     element.clear()
@@ -136,9 +147,7 @@ def farm_booking():
     visit('customer')
     click('.bar [data-arg=home]')
     click('[data-act=service][data-arg=tractor]')
-    click('[data-act=date][data-arg="'+workday+'"]')
-    click('[data-act=hour][data-arg="7"]')
-    shows('[data-act=provider]', 'QA Tractor')
+    pick_slot(workday, 7, 'QA Tractor')
     click('[data-act=add]')
     click('main [data-arg=home]')
     click('[data-act=service][data-arg=workers]')
@@ -223,8 +232,7 @@ def farm_booking():
     next_day = (date.fromisoformat(workday) + timedelta(days=1)).isoformat()
     click('.bar [data-arg=home]')
     click('[data-act=service][data-arg=workers]')
-    click('[data-act=date][data-arg="'+next_day+'"]')
-    click('[data-act=hour][data-arg="7"]')
+    pick_slot(next_day, 7, 'QA Crew')
     click('[data-act=add]')
     click('main [data-arg=home]')
     click('[data-act=service][data-arg=tractor]')
