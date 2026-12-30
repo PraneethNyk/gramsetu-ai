@@ -70,6 +70,19 @@ jobs:
         run: NODE_PATH="$PWD/qa-tools/node_modules" node web-test/verify.cjs
       - name: Exercise simulated Google sign-in on both 360px clients
         run: NODE_PATH="$PWD/qa-tools/node_modules" node web-test/google-ui.cjs
+      - name: Test provider assignments, ringing, two-way audio and completion on mobile Chrome
+        env:
+          PGQA: postgresql://postgres:isolated-runner@127.0.0.1:5432/qa
+          GS_CLIPS: ${{ runner.temp }}/field-recording
+        run: NODE_PATH="$PWD/qa-tools/node_modules" node web-test/field-ui.cjs
+      - name: Save synthetic role recordings for review
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-field-recording
+          path: ${{ runner.temp }}/field-recording/
+          retention-days: 5
+          if-no-files-found: warn
       - name: Test a Wanaparthy booking on mobile Chrome with Selenium
         env:
           PGQA: postgresql://postgres:isolated-runner@127.0.0.1:5432/qa

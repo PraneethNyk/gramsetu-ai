@@ -224,6 +224,7 @@ async function signIn(credential){
  }finally{document.querySelector('.authSheet')?.removeAttribute('aria-busy')}
 }
 function expireAccount(){
+ rings=[];silence();if(live)hangup(false)
  clearSarvamChoice();resetLogin();remember('');nextView='';challenge=null;configPage=null;authState='password';authNote=t(authError.locked)
  active=null;saved=[];resetBasket();pendingMove=null;rings=[];callReady=false
  d={rev:-1,places:[],listings:[],blocks:[],jobs:[],events:[]}
@@ -273,7 +274,7 @@ async function boot(){
  }
 }
 async function refreshDesk(){
- if(practice||ownerRecovery||netBusy||polling||document.hidden||recorder||cancelAudio||$('sarvamChoice'))return
+ if(practice||ownerRecovery||netBusy||polling||(document.hidden&&!me?.signedIn)||recorder||cancelAudio||$('sarvamChoice'))return
  if(!me||isAuth()){
   if(online===false&&navigator.onLine&&!loadingAccount){
    polling=true
@@ -287,13 +288,16 @@ async function refreshDesk(){
   const areaNow=currentArea(),changed=scopeLoaded!==areaNow,aiBefore=callReady
   const r=await wire('sync',changed?{}:{rev:before,catalog:d.catalog})
   if(areaNow!==currentArea())return
+  if(document.hidden&&me?.signedIn&&me.id===id&&!isAuth()&&!admin){
+   rings=r.rings||[];paintCalls();return
+  }
   // A recording can start while the sync is in flight. Keep the same input
   // and recording controls until the transcription finishes or is discarded.
   if(!me||id!==me.id||netBusy||isAuth()||recorder||cancelAudio||$('sarvamChoice'))return
   take(r)
   if(changed||before!==d.rev||aiBefore!==callReady){
    if($('routeList'))updateRoutes(false)
-   const editing=['address','map','roster','signup','checkout'].includes(screen)||document.querySelector('main details[open],main input:focus:not(#find):not(#lookup),main select:focus,main textarea:focus,main input[type=checkbox]:checked')||['terms','chatText','reason','payRef','question','modelKey','oauthClient'].some(x=>val(x))
+   const editing=['address','map','roster','signup','checkout'].includes(screen)||document.querySelector('main details[open],main input:focus:not(#find):not(#lookup),main select:focus,main textarea:focus,main input[type=checkbox]:checked')||['terms','chatText','reason','payRef','question','modelKey','oauthClient','workOtp','workerName'].some(x=>val(x))
    if(editing){
     if($('updates'))$('updates').innerHTML=btn('refresh',t('Updates available · review|మార్పులు చూడండి|बदलाव देखें'),'compact')
    }else{
@@ -319,7 +323,7 @@ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()}
 
 async function updateStream(){
  const scope=currentArea()
- const id=me&&!isAuth()&&!document.hidden?ROLE+'/'+me.id+'/'+scope:''
+ const id=me&&!isAuth()&&(!document.hidden||me.signedIn&&!admin)?ROLE+'/'+me.id+'/'+scope:''
  if(id===streamID)return
  liveStream?.abort();streamID=id;streamReady=false;wantUpdate=0
  if(!id)return

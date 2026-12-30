@@ -1,4 +1,16 @@
-# Release evidence · 29 December 2026
+# Field update · 30 December 2026
+
+## Live Sarvam checks
+
+The [15-request run](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52719804479) used synthetic requests only. All 15 returned HTTP 200. Fourteen passed the content checks. The 12 booking prompts covered English, Telugu and Hindi, including farm work, cleaning, unsupported times and an unrelated weather request. The other three requests checked a ₹480 provider draft and Telugu text-to-speech followed by transcription.
+
+The electrician request supplied no date, but the first response suggested today. The adapter now leaves an unrequested date empty, and the customer must select a date for the first item. The [targeted live retest](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52720200805) passed with quantity, date and time unset. Across both runs there were 16 responses and 15 passing content checks. Only the failed example was repeated. No live order or message was sent.
+
+## Repeatable role tests
+
+[The two-session test](../web-test/field-ui.cjs) uses synthetic HTTPS accounts and an isolated database. It checks opt-in larger text, customer approval for a second worker, an independent tractor job, a measured ringtone, browser audio with simulated microphones, muting, declining, completion timing, a wrong code, verification and reload. The work clock advances within the test only. Run with the same environment as `verify.cjs` and optionally set `GS_CLIPS` to an empty test directory. Use only fabricated data when recording. The [Android recordings and test notes](https://github.com/PraneethNyk/gramsetu-ai/tree/main/three%20APKs/Test-Clips) distinguish launcher checks from the browser transactions.
+
+## Earlier release evidence · 29 December 2026
 
 **Decision** — Keep the free service in a supervised pilot. Do not promise 99.9% availability or peak performance yet.
 

@@ -180,6 +180,7 @@ function openService(id,n=1,replace='',suggestion=null){
  if(!replace&&!cart.length&&GS.getDays().includes(suggestion?.date))date=suggestion.date
  const preferred=!replace&&cart.length?GS.times.find(at=>avail(at).some(l=>!availability(previewLine(l,at)))):null
  hour=GS.times.includes(suggestion?.hour)?suggestion.hour:preferred||GS.times.find(h=>avail(h).length)||GS.times.find(h=>GS.requestable(service,date,h,qty))||7
+ needsDay=!!(speech&&suggestion&&!suggestion.date&&!cart.length)
  planDefaults=!!speech&&(!suggestion||suggestion.date!==date||suggestion.hour!==hour||suggestion.qty!==qty)
  pid='';navigate('detail')
 }
@@ -198,13 +199,13 @@ function detailUI(){const s=GS.item(service),list=avail(hour),rep=job(replacing)
  title(t(s.title))+(!rep?locationStatus():'')+hint(t(s.scope))+planReview()+
  box(line('<b>'+t('Quantity|పరిమాణం|मात्रा')+' · '+unit(service)+'</b>',rep?'<b>'+qty+'</b>':box(btn('qty','−','',-1)+'<b>'+qty+'</b>'+btn('qty','＋','',1),'row'),'row')+
  hint(t('Choose a day and start time · IST|తేదీ, సమయం ఎంచుకోండి|दिन और समय चुनें · IST'))+
- box(GS.getDays().map(x=>btn('date',fmt(x),x===date?'on':'',x)).join(''),'scroll')+
+ box(GS.getDays().map(x=>btn('date',fmt(x),!needsDay&&x===date?'on':'',x)).join(''),'scroll')+
  box(GS.times.map(x=>btn('hour',time(x)+(avail(x).length?'':' —'),hour===x?'on':'',x)).join(''),'times'))+
- (!rep&&chosen()?.open&&!paused&&!list.length?interestUI(true):
+ (needsDay?box(t('Please choose a day above.|పైన తేదీ ఎంచుకోండి.|ऊपर दिन चुनें।'),'notice'):!rep&&chosen()?.open&&!paused&&!list.length?interestUI(true):
  h(t('Choose a provider|సేవాదారుని ఎంచుకోండి|सेवा देने वाला चुनें'))+
  (list.length?box(list.map(l=>btn('provider','<span class="glyph">'+e(l.name[0])+'</span><span class="wide">'+e(l.name)+hint(label(l.base)+' · '+l.exp+t(' yr experience| సం. అనుభవం| वर्ष अनुभव'))+'</span>'+money(qty*l.price)+(l.id===pid?icon('check'):'') ,l.id===pid?'on':'',l.id)).join(''),'list'):
  box(paused?t('This service is paused in your area.|మీ ప్రాంతంలో ఈ సేవ నిలిపివేశారు.|यह सेवा यहाँ बंद है।'):unlisted?t('No approved provider covers this address yet.|ఇంకా ఈ చిరునామాకు సేవాదారులు లేరు.|अभी यहाँ कोई सेवा प्रदाता नहीं है।'):t('No match at this time. Try another slot, date or address.|ఈ సమయానికి సేవ లేదు. వేరే సమయం, తేదీ లేదా చిరునామా ఎంచుకోండి.|इस समय कोई उपलब्ध नहीं। समय, दिन या पता बदलें।')+(rep?'':go('location',T('location'),'full')),'notice stack')))+
- (chosenL?(!rep?selectionInfo(chosenL)+(isShop(service)?shopUI(chosenL):scopeUI()):'')+box(line('<b>'+money(chosenL.price)+' × '+qty+'</b>','<span class="num">'+money(qty*chosenL.price)+'</span>')+hint(T('payment'))+btn('listen',icon('voice')+t('Hear quote|ధర వినండి|दाम सुनें'))+btn('add',rep?t('Request this change|మార్పు కోరండి|बदलाव भेजें'):t('Add to cart|కార్ట్‌లో చేర్చండి|कार्ट में जोड़ें'),'primary')):'')+(!rep?cartButton():'')
+ (chosenL&&!needsDay?(!rep?selectionInfo(chosenL)+(isShop(service)?shopUI(chosenL):scopeUI()):'')+box(line('<b>'+money(chosenL.price)+' × '+qty+'</b>','<span class="num">'+money(qty*chosenL.price)+'</span>')+hint(T('payment'))+btn('listen',icon('voice')+t('Hear quote|ధర వినండి|दाम सुनें'))+btn('add',rep?t('Request this change|మార్పు కోరండి|बदलाव भेजें'):t('Add to cart|కార్ట్‌లో చేర్చండి|कार्ट में जोड़ें'),'primary')):'')+(!rep?cartButton():'')
 }
 function summary(l,ix=-1){return line(picture(l.service),'<span class="wide"><b>'+sname(l.service)+'</b>'+hint(e(l.name||listing(l.provider)?.name)+' · '+l.qty+' × '+unit(l.service)+' · '+time(l.hour))+'</span><strong>'+money(l.total)+'</strong>'+(ix>=0?btn('drop',icon('close'),'flat',ix):''))}
 function cartUI(){
@@ -240,7 +241,8 @@ function jobList(jobs){
  return box(groupedJobs(jobs).map(j=>{
   const mate=j.farmMate&&['requested','enquiry','quoted'].includes(j.state)&&job(j.farmMate)
   return btn('job','<span class="wide">'+tag(state(j.state))+' '+hint(e(j.id)+' · '+fmt(j.date)+' · '+label(j.area))+
-   summary(j)+(mate?summary(mate)+'<b>'+t(farmTitle)+' · '+money(j.total+mate.total)+'</b>':'')+'</span>','left',j.id)
+   summary(j)+(j.assignment?hint(e(j.assignment.name)+' · '+t(assignLabels[j.assignment.status])):'')+
+   (j.finishedAt&&j.startedAt?hint(t('Time taken|పని సమయం|काम का समय')+' · '+durationText(j.finishedAt-j.startedAt)):'')+(mate?summary(mate)+'<b>'+t(farmTitle)+' · '+money(j.total+mate.total)+'</b>':'')+'</span>','left',j.id)
  }).join(''),'list')
 }
 function jobsUI(){return line(title(T('jobs')),btn('refresh',T('refresh'),'compact'))+savedRequests()+(d.interest?.length&&!d.jobs.length?'':jobList(d.jobs.filter(j=>j.customer===me.id)))+go('home',T('all'))}
@@ -254,7 +256,7 @@ function jobUI(){
  let out=line(title(e(j.id)),tag(state(s)))+box(summary(j)+hint(fmt(j.date)+' · '+time(j.hour)+' · '+label(j.area))+(j.address?'<p>'+e(j.address.name)+' · '+e(j.address.landmark)+'</p>'+(j.address.point?anchor('https://www.google.com/maps/search/?api=1&query='+j.address.point.join(','),t('Open map|మ్యాప్ తెరువు|मानचित्र खोलें'),'btn'):''):'')+(j.note?hint(e(j.note)):'')+hint(T(j.method))+(old?box(t('Previous|మునుపు|पहले')+' · '+e(old.name)+' · '+fmt(old.date)+' · '+time(old.hour)+' · '+money(old.total),'notice'):''))
  const mate=j.farmMate&&job(j.farmMate),joint=mate&&GS.beforeStart(j)&&GS.beforeStart(mate)
  if(mate)out+=farmLink(j,mate)
- out+=threadUI(j)
+ out+=workTime(j)+assignmentUI(j)+verificationUI(j)
 
  let actions=''
  if(w&&mate&&['requested','enquiry'].includes(s)){
@@ -263,7 +265,7 @@ function jobUI(){
  }
  if(w&&!mate&&['requested','enquiry'].includes(s))actions+=cmd('accept',s==='enquiry'?'Conditions work · send quote|షరతులు సరే • ధర పంపు|शर्तें मंज़ूर • दाम भेजें':'Accept this job|పని అంగీకరించు|काम स्वीकारें')+'<details><summary>'+t('Suggest a new time or price|కొత్త సమయం లేదా ధర|समय या कीमत बदलें')+'</summary>'+form('counter',input('terms',t('Your conditions|మీ షరతులు|आपकी शर्तें'),'','maxlength="160"')+select('counterTime',t('Time|సమయం|समय'),GS.times.map(n=>[n,time(n)]),j.hour)+input('total',T('price')+' ₹',j.total,'required type="number" min="1"'),T('submit'),'stack')+'</details>'
  if(w&&['enquiry','quoted','requested','changed','confirmed','travelling'].includes(s))actions+=cmd('decline',joint?'Decline both|రెండూ తిరస్కరించండి|दोनों अस्वीकार करें':'Cannot take this job|నేను చేయలేను|काम नहीं कर सकता','danger')
- if(w&&s==='confirmed')actions+=cmd('go','On my way|బయలుదేరాను|निकल गया हूँ')
+ if(w&&s==='confirmed'&&(!j.assignment||j.assignment.status==='accepted'))actions+=cmd('go','On my way|బయలుదేరాను|निकल गया हूँ')
  if(w&&s==='travelling')actions+=cmd('start','Start service|పని మొదలు|काम शुरू करें')
  if(w&&s==='working')actions+=cmd('finish',isShop(j.service)?'Bags ready for pickup|సంచులు సిద్ధం|बोरियाँ तैयार':'Finish and ask for review|పూర్తి చేసి ఆమోదం కోరండి|काम पूरा, जाँच माँगें')
  if(u&&s==='changed')actions+=cmd('agree',t('Approve quote|ధర అంగీకరించు|प्रस्ताव स्वीकारें')+' · '+money(j.total))
@@ -271,7 +273,6 @@ function jobUI(){
  if(u&&s==='quoted'&&!mate)actions+=cmd('agree',t('Confirm booking|బుకింగ్ ఖరారు|बुकिंग पक्की करें')+' · '+money(j.total))
  if(u&&!mate&&!j.bundle&&!isShop(j.service)&&['enquiry','quoted','requested','confirmed','changed','rematch'].includes(s))actions+=btn('reschedule',t('Change provider or slot|సేవాదారు లేదా సమయం మార్చు|प्रदाता या समय बदलें'))
  if(u&&['enquiry','quoted','requested','confirmed','changed','rematch','travelling'].includes(s))actions+=cmd('cancel',joint?'Cancel both|రెండూ రద్దు చేయండి|दोनों रद्द करें':'Cancel booking|బుకింగ్ రద్దు|बुकिंग रद्द करें','danger')
- if(u&&s==='review')actions+=cmd('complete','I checked the work · approve|పని చూసి ఆమోదిస్తున్నాను|काम जाँचा और स्वीकारा')
  if(u&&s==='due')actions+=form('paidByUser',(j.method==='cash'?'':input('payRef',t('External payment reference|చెల్లింపు సూచిక|भुगतान संदर्भ'),'','required minlength="4" maxlength="48"'))+hint(t('Record a payment made outside this app. No money is transferred here.|బయట చేసిన చెల్లింపు మాత్రమే నమోదు.|बाहर किए भुगतान का रिकॉर्ड। यहाँ पैसे नहीं कटते।'))+check('paidOK',t('I paid|చెల్లించాను|मैंने भुगतान किया')+' '+money(j.total),false,'required'),t('Record payment|చెల్లింపు నమోదు|भुगतान दर्ज करें'),'stack')
  if(a&&s==='sent'&&j.method==='platform')actions+=form('verifyFunds',e(j.customerRef)+check('checked',t('I matched incoming funds to this job|నిధులు వచ్చాయని చూశాను|राशि मिलाई'),false,'required'),t('Verify funds|ధృవీకరించు|जाँचें'),'stack')
  if((w&&s==='sent'&&j.method==='cash')||(a&&s==='funded'))actions+=form('release',(s==='funded'?input('payout',t('External payout reference|చెల్లింపు సూచిక|भुगतान संदर्भ'),'','required minlength="4" maxlength="48"'):'')+check('checked',s==='funded'?t('Provider paid outside the app|సేవాదారుకు చెల్లించాము|प्रदाता को भुगतान किया'):t('I received the full cash amount|మొత్తం నగదు అందింది|पूरी नकदी मिली'),false,'required'),t('Confirm receipt|రసీదు నిర్ధారించు|प्राप्ति की पुष्टि'),'stack')
@@ -280,7 +281,7 @@ function jobUI(){
  if(j.issue)actions+=box(e(j.issue)+(j.resolution?hint(e(j.resolution)):''),'notice')
  if(a&&s==='hold')actions+=form('resolve',input('resolution',t('Resolution|పరిష్కారం|समाधान'),'','required minlength="2" maxlength="120"')+(!j.bundle&&!isShop(j.service)&&['review','working','travelling'].includes(j.held)?check('cancelHold',t('Cancel this service|పని రద్దు|सेवा रद्द करें')):''),t('Resolve|పరిష్కరించు|सुलझाएँ'),'stack')
  if(u&&['cancelled','paid'].includes(s))actions+=btn('again',t('Book again|మళ్లీ బుక్|फिर बुक करें'))
- return out+(actions?box(actions):'')+box(h(t('Booking history|బుకింగ్ చరిత్ర|बुकिंग इतिहास'))+j.log.slice().reverse().map(x=>box(state(x.state)+hint(new Date(x.at).toLocaleString(locale(),{timeZone:'Asia/Kolkata'})),'step')).join(''))+btn('refresh',T('refresh'))
+ return out+(actions?box(actions,'box jobActions'):'')+threadUI(j)+box(h(t('Booking history|బుకింగ్ చరిత్ర|बुकिंग इतिहास'))+j.log.slice().reverse().map(x=>box(state(x.state)+hint(new Date(x.at).toLocaleString(locale(),{timeZone:'Asia/Kolkata'})),'step')).join(''))+btn('refresh',T('refresh'))
 }
 
 const activeAreas=()=>d.places.filter(p=>!p.requested&&p.open)
@@ -377,9 +378,10 @@ function zoneUI(){const p=area(aId);if(!p)return adminUI()
 async function run(fn){
  if(netBusy)return
  netBusy=true
+ const busyTimer=setTimeout(()=>document.querySelector('main')?.setAttribute('aria-busy','true'),240)
  try{await fn()}catch(err){if(err.message==='locked'){expireAccount();return}if(server&&['stale','busy','price'].includes(err.message)){try{await api('session');render()}catch{}}
  toast(t(errors[err.message]||errors.invalid));if(!errors[err.message]&&err.name!=='Error')console.error(err)}
- finally{netBusy=false}
+ finally{clearTimeout(busyTimer);document.querySelector('main')?.removeAttribute('aria-busy');netBusy=false}
 }
 const updateJob=async(op,args={})=>{const j=job(current);await change({op,id:j.id,rev:j.rev,...args});navigate('job')}
 
@@ -418,7 +420,7 @@ async function action(k,x){
  case 'mic':return mic()
  case 'service':speech='';return openService(x)
  case 'qty':qty=Math.max(1,Math.min(GS.item(service).max,qty+Number(x)));return render()
- case 'date':if(cart.length&&!replacing&&date!==x&&!ask('Move all cart items to this date?|అన్నీ ఈ తేదీకి మార్చాలా?|सभी सेवाओं की तारीख बदलें?'))return;date=x;return render()
+ case 'date':if(cart.length&&!replacing&&date!==x&&!ask('Move all cart items to this date?|అన్నీ ఈ తేదీకి మార్చాలా?|सभी सेवाओं की तारीख बदलें?'))return;needsDay=false;date=x;return render()
  case 'hour':hour=Number(x);return render()
  case 'provider':pid=x;return render()
  case 'listen':{let l=listing(pid);return play('device',[l.name,sname(service),qty,unit(service),fmt(date),time(hour),money(l.price*qty)].join(' '))}
@@ -431,8 +433,11 @@ async function action(k,x){
  case 'adjustCart':return adjustCart(x)
  case 'order':return placeOrder(x)
  case 'job':current=x;return navigate('job')
+ case 'workerChoice':return updateJob('workerChoice',{accept:x==='yes'})
+ case 'selfAssign':return updateJob('assign',{self:true})
+ case 'revokeCode':return updateJob('revokeCode')
  case 'jobAction':{
-  if(['decline','cancel','complete','finish','agree'].includes(x)&&!ask())return
+  if(['decline','cancel','finish','agree'].includes(x)&&!ask())return
   const mate=j.farmMate&&job(j.farmMate)
   const pair=mate&&['accept','decline','cancel','agree'].includes(x)&&GS.beforeStart(j)&&GS.beforeStart(mate)
   return updateJob(x,pair?{mate:mate.id,mateRev:mate.rev,total:j.total+mate.total}:{total:j.total})
@@ -461,6 +466,9 @@ async function submit(k,x){
  switch(k){
  case 'requestBase':await change({op:'requestArea',name:val('baseName'),mandal:val('baseMandal'),pin:val('basePin')});navigate('listings');return toast(t('Village request saved|గ్రామ అభ్యర్థన పంపాం|गाँव का अनुरोध भेजा गया'))
  case 'centre':await change({op:'centre',id:x,checked:checked('checkedCentre'),lat:Number(val('centreLat')),lon:Number(val('centreLon'))});render();return toast(T('save')+' ✓')
+ case 'issueCode':return updateJob('issueCode',{inspected:checked('inspected')})
+ case 'verifyCode':return checkCompletion()
+ case 'assign':return updateJob('assign',{name:val('workerName'),consent:checked('workerConsent')})
  case 'settings':return saveConfig()
  case 'account':return signIn()
  case 'resetOwner':return saveOwnerPassword()
@@ -492,6 +500,10 @@ async function submit(k,x){
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(b)invokeTool(b,b.dataset.act,()=>action(b.dataset.act,b.dataset.arg))})
 document.addEventListener('submit',ev=>{ev.preventDefault();let b=ev.target;invokeTool(b,b.dataset.submit,()=>submit(b.dataset.submit,b.dataset.arg))})
 document.addEventListener('input',ev=>{let el=ev.target
+ if(el.id==='workOtp'){
+  el.value=GS.digits(el.value).replace(/\D/g,'').slice(0,6)
+  el.removeAttribute('aria-invalid');$('codeError').textContent=''
+ }
  if(el.id==='accountPhone'){
   const local=GS.mobileNumber(el.value)
   if(local&&el.value!==local)el.value=local

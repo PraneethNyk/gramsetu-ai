@@ -69,9 +69,9 @@ async function saveConfig(){
 }
 function deviceUI(){
  return title(T('more'))+box(h(intro())+hint(t(provider?'Only your own listings and work requests appear here.|మీ సేవలు, పనులు మాత్రమే.|केवल आपके काम और सेवाएँ।':'Your changes sync automatically with the other apps.|మార్పులు అన్ని యాప్‌లకు చేరతాయి.|बदलाव सभी ऐप में अपने आप दिखेंगे।'))+
- (provider?go('listings',T('listings'),'primary full'):go('admin',T('adminName'),'primary full')))+(admin?connectionPanel():sarvamSettings())+signOut()
+ (provider?go('listings',T('listings'),'primary full'):go('admin',T('adminName'),'primary full')))+easeSettings()+(admin?connectionPanel():sarvamSettings())+signOut()
 }
-function moreUI(){return title(T('more'))+placeButton()+(me.signedIn?box(h(t('Your account|మీ ఖాతా|आपका खाता'))+hint('+91 ••••••'+e(me.phone?.slice(-4)))+go('jobs',T('jobs'),'primary full'))+sarvamSettings()+signOut():btn('signIn',signLabel(),'primary full'))+box(h(T('payment'))+hint(t('Pay your provider after you check the work. Never share a PIN or OTP.|పని చూసి డబ్బు ఇవ్వండి. పిన్, OTP ఇవ్వవద్దు.|काम देखकर भुगतान करें। पिन या ओटीपी साझा न करें।')))}
+function moreUI(){return title(T('more'))+placeButton()+easeSettings()+(me.signedIn?box(h(t('Your account|మీ ఖాతా|आपका खाता'))+hint('+91 ••••••'+e(me.phone?.slice(-4)))+go('jobs',T('jobs'),'primary full'))+sarvamSettings()+signOut():btn('signIn',signLabel(),'primary full'))+box(h(T('payment'))+hint(t('Pay your provider after you check the work. Never share a bank PIN or bank OTP.|పని చూసి డబ్బు ఇవ్వండి. బ్యాంక్ పిన్, బ్యాంక్ OTP ఇవ్వవద్దు.|काम देखकर भुगतान करें। बैंक पिन या बैंक ओटीपी साझा न करें।')))}
 function nearServices(){
  const a=chosen()
  if(!a?.open)return ''
@@ -86,9 +86,10 @@ function render(){
  const nav=customer?['home','jobs','guide','health','more']:provider?['work','listings','device']:['admin','ledger','device']
  let page=screen==='home'&&!active?'location':screen
  const pages=customer?{home:homeUI,location:locationUI,address:addressUI,map:mapUI,cart:cartUI,detail:detailUI,catalog:catalogUI,checkout:checkoutUI,review:reviewUI,health:healthUI,guide:guideUI,lesson:lessonUI,job:jobUI,jobs:jobsUI,signin:authUI,more:moreUI}:provider?{work:workUI,job:jobUI,signup:providerUI,roster:providerUI,listings:listingUI,device:deviceUI}:{admin:adminUI,zone:zoneUI,job:jobUI,ledger:ledgerUI,device:deviceUI}
- let content=isAuth()?authUI():(!nav.includes(screen)?line(btn('back',icon('back',19)+T('back'),'flat compact'),btn('refresh',T('refresh'),'flat compact')):'')+(pages[page]||pages[landing])()
+ let content=isAuth()?authUI():(!nav.includes(screen)?line(btn('back',icon('back',19)+T('back'),'flat compact'),btn('refresh',T('refresh'),'flat compact')):'')+progressUI(page)+(pages[page]||pages[landing])()
  $('app').innerHTML='<header>'+logo+select('lang','',[['0','English'],['1','తెలుగు'],['2','हिन्दी']],lang)+'</header><div class="roleBar '+ROLE+'"><b>'+(ownerRecovery?'Admin':intro())+'</b><span>'+(customer?(me?.signedIn?go('more','✓ '+t('Signed in|సైన్ ఇన్ అయ్యారు|साइन इन हुआ'),'quickLogin'):isAuth()?'':btn('signIn',signLabel(),'quickLogin')):t('GramSetu|గ్రామసేతు|ग्रामसेतु'))+'</span><b id="status"></b></div><div id="updates"></div><main>'+content+'</main>'+(me&&!isAuth()?'<nav class="bar '+ROLE+'">'+nav.map(k=>go(k,icon(k)+T(k)+(k==='work'&&d.jobs.some(j=>['requested','enquiry'].includes(j.state))?' • '+groupedJobs(d.jobs.filter(j=>['requested','enquiry'].includes(j.state))).length:''),page===k?'sel':'')).join('')+'</nav>':'')
  $('lang').setAttribute('aria-label','Language • భాష • भाषा');status(online)
+ improveControls(page)
  if(page==='map')setupMap()
  if(isAuth())showGoogle()
  paintCalls()
@@ -106,6 +107,9 @@ function ledgerUI(){return title(T('ledger'))+earnings()+jobList(d.jobs)}
 async function extra(k,x){
  switch(k){
  case 'loadSettings':configPage=await wire('settings');return render()
+ case 'testRing':audible=true;save('callSound',true);unlockAlert();await audioContext?.resume();signalTone(true);render();return
+ case 'soundMode':audible=!audible;save('callSound',audible);if(audible)unlockAlert();else silence();return render()
+ case 'textMode':bigText=!bigText;save('bigText',bigText);return render()
  case 'logout':if(ask())await disconnect();return
  case 'signIn':return gate(screen==='signin'?'home':screen)
  case 'loginBooking':return gate('review')
@@ -118,9 +122,10 @@ async function extra(k,x){
  case 'smartSearch':return smartSearch(val('find'))
  case 'sendBrief':return updateJob('message',{text:$('brief').textContent.slice(0,270)})
  case 'askWork':{if(aiMode()!=='allow')return toast(t('Use the work summary or enable Sarvam in Account.|పని వివరాలు చూడండి లేదా ఖాతాలో సార్వమ్ ఆన్ చేయండి.|काम का सारांश देखें या खाते से सार्वम चालू करें।'));const r=await askAI('assist',{job:current,lang:langCodes[lang]});if(r.fallback||!r.answer)return toast(t('Check the original work summary before sending.|పంపే ముందు అసలు పని సారాంశం చూడండి.|भेजने से पहले मूल काम का सारांश जाँचें।'));if($('brief'))$('brief').textContent=r.answer;return}
- case 'dialWeb':return callStart(x)
- case 'pickUp':return callStart(x,rings.find(y=>y.job===x))
- case 'declineRing':{const incoming=rings.find(y=>y.job===x);if(incoming)await wire('signal',{act:'hangup',id:x,room:incoming.room});rings=[];paintCalls();return}
+ case 'dialWeb':callStart(x);return
+ case 'quietRing':quietRoom=rings[0]?.room;paintCalls();return
+ case 'pickUp':{const r=rings.find(y=>y.job===x);if(r)callStart(x,r);return}
+ case 'declineRing':{const incoming=rings.find(y=>y.job===x);rings=rings.filter(y=>y.job!==x);paintCalls();if(incoming)await wire('signal',{act:'hangup',id:x,room:incoming.room});return}
  case 'hangup':return hangup()
  case 'mute':if(live?.stream){for(let track of live.stream.getAudioTracks())track.enabled=!track.enabled;live.muted=!live.muted;paintCalls()}return
  case 'lesson':guideTopic=x;guideResponse='';navigate('lesson');return loadResources()

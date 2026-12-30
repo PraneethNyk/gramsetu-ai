@@ -4,8 +4,8 @@ const {check,accounts,digest}=require('./auth.cjs')
 const {randomBytes}=require('node:crypto')
 const random=n=>randomBytes(n).toString('hex')
 const permissions={
- customer:['interest','order','requestArea','cancel','replace','agree','complete','paidByUser','rate','message','issue'],
- provider:['apply','roster','availability','stock','accept','decline','counter','go','start','finish','release','message','issue','requestArea'],
+ customer:['interest','order','requestArea','cancel','replace','agree','workerChoice','issueCode','revokeCode','paidByUser','rate','message','issue'],
+ provider:['apply','roster','availability','stock','accept','decline','counter','go','start','finish','assign','verifyCode','release','message','issue','requestArea'],
  admin:['centre','place','link','switch','verify','addArea','health','resolve','verifyFunds','release']
 }
 function market(store,opts){
@@ -28,7 +28,7 @@ function market(store,opts){
   if(act==='hangup'){return {save:true,value:{ended:true}}}
   if(act==='answer'){check(r.from!==me.role&&!r.answer);r.answer=sdp;r.until=now+600000;return {save:true,room:r,value:{ok:true}}}
   return {value:r.from===me.role?{answer:r.answer}:{offer:r.offer}}
-  })
+  },act!=='read')
  }
  async function run(role,op,b,token,ip,emit){
   if(op==='config')return accountsApi.challenge(role,b.recovery===true)
@@ -67,7 +67,9 @@ function market(store,opts){
   const {command:c,key}=b
   check(c&&permissions[role]?.includes(c.op),'forbidden')
   check(typeof key==='string'&&/^[a-z0-9-]{16,80}$/i.test(key))
-  return snapshot(await store.command(me,c,key))
+  const result=await store.command(me,c,key)
+  if(result?.codeError)throw Error(result.codeError)
+  return snapshot(result)
  }
  return {run}
 }

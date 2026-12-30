@@ -174,26 +174,67 @@ async function run(){
    assert.equal(r.date,offset===null?null:GS.day(offset),text)
    if(text.includes('दो घंटे'))assert.equal(r.qty,2)
   }
-  console.log('PASS relative IST days override incorrect model calculations and ambiguous dates require review')
+  for(const text of ['I need an electrician.','రెండు గంటలు ప్లంబర్ కావాలి','इलेक्ट्रीशियन चाहिए','Fix my tap at 9 am']){
+   const r=await planner.handle('assist',{task:'plan',text,consent:true,lang:'en'},{role:'customer',signedIn:true,id:'dates'},{})
+   assert.equal(r.date,null)
+  }
+  console.log('PASS relative IST days override incorrect model calculations and ambiguous or missing dates require review')
   console.log('PASS Sarvam plans reject private data, wrong roles, bad JSON, unsupported services, hours, dates, prices and actions')
   const act=async(role,auth,id,op,rest={})=>{
    const before=GS.by((await read(role,auth)).jobs,id)
    return cmd(role,auth,{op,id,rev:before.rev,...rest})
   }
   await assert.rejects(act('customer',c,j.id,'paidByUser'),/state/)
+  await assert.rejects(act('provider',s,j.id,'assign',{name:'QA Worker'}),/consent/)
+  await assert.rejects(cmd('provider',s2,{op:'assign',id:j.id,rev:(await read('customer',c)).jobs[0].rev,name:'QA Worker',consent:true}),/forbidden/)
+  await act('provider',s,j.id,'assign',{name:'QA Worker',consent:true})
+  await assert.rejects(act('provider',s,j.id,'go'),/assignment/)
+  await act('customer',c,j.id,'workerChoice',{accept:false})
+  await assert.rejects(act('provider',s,j.id,'go'),/assignment/)
+  await act('provider',s,j.id,'assign',{name:'New Worker',consent:true})
+  await act('customer',c,j.id,'workerChoice',{accept:true})
   await act('provider',s,j.id,'go')
+  await assert.rejects(act('provider',s,j.id,'assign',{self:true}),/state/)
   await assert.rejects(act('provider',s,j.id,'start'),/early/)
   // Advance only this isolated test process, never the deployed service or real jobs.
   const clock=Date.now
   try{
    Date.now=()=>Date.parse(j.date+'T07:00:00+05:30')
    await act('provider',s,j.id,'start')
+   Date.now=()=>Date.parse(j.date+'T08:23:07+05:30')
    await act('provider',s,j.id,'finish')
   }finally{Date.now=clock}
+  const inspect=()=>act('customer',c,j.id,'issueCode',{inspected:true})
+  const review=async()=>GS.by((await read('customer',c)).jobs,j.id)
+  assert.equal((await review()).finishedAt-(await review()).startedAt,4987000)
+  await assert.rejects(act('customer',c,j.id,'complete'),/forbidden/)
+  await assert.rejects(act('provider',s,j.id,'issueCode',{inspected:true}),/forbidden/)
+  await assert.rejects(act('customer',c,j.id,'issueCode'),/consent/)
+  await inspect()
+  assert.match((await review()).completionCode,/^\d{6}$/)
+  for(const [role,token] of [['provider',s],['admin',admin]])assert(!('completionCode' in GS.by((await read(role,token)).jobs,j.id)))
+  const verifyCode=code=>act('provider',s,j.id,'verifyCode',{code})
+  await assert.rejects(act('customer',c,j.id,'verifyCode',{code:(await review()).completionCode}),/forbidden/)
+  await act('customer',c,j.id,'revokeCode')
+  await assert.rejects(verifyCode('000000'),/expiredCode/)
+  await inspect()
+  for(let n=0;n<5;n++)await assert.rejects(verifyCode('000000'),n===4?/expiredCode/:/wrongCode/)
+  assert(!(await review()).completionCode)
+  await inspect()
+  const firstCode=(await review()).completionCode
+  try{
+   Date.now=()=>clock()+601000
+   await assert.rejects(verifyCode(firstCode),/expiredCode/)
+  }finally{Date.now=clock}
   await act('customer',c,j.id,'issue',{reason:'Check final work'})
-  await assert.rejects(act('customer',c,j.id,'complete'),/state/)
+  await assert.rejects(inspect(),/state/)
   await act('admin',admin,j.id,'resolve',{reason:'Both sides agreed'})
-  await act('customer',c,j.id,'complete')
+  await assert.rejects(verifyCode(firstCode),/expiredCode/)
+  await inspect()
+  await verifyCode((await review()).completionCode)
+  assert(!(await review()).completionCode)
+  await assert.rejects(verifyCode(firstCode),/state/)
+  console.log('PASS worker consent, approval, rejection, elapsed time, private expiring completion code, lockout, dispute and replay')
   await act('customer',c,j.id,'paidByUser')
   await act('provider',s,j.id,'release',{checked:true})
   await act('customer',c,j.id,'rate',{stars:4})

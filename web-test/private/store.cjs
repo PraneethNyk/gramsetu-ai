@@ -2,7 +2,7 @@
 const GS=require('../src/core.js')
 const {tables,codec}=require('./storage-v2.cjs')
 const {digest,check}=require('./auth.cjs')
-const {randomUUID}=require('node:crypto')
+const {randomUUID,randomInt}=require('node:crypto')
 const day=()=>new Date(Date.now()+19800000).toISOString().slice(0,10)
 const params=a=>a.map(()=>'?').join(',')
 async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
@@ -106,7 +106,7 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
   [role==='customer'?(area?'area:'+area:'schedule'):'catalog',Date.now(),...(visitor?[]:[digest(token),Date.now(),role])])
   check(row,'locked')
   const me=visitor?{role,id:'visitor',signedIn:false}:{role,id:row.id,phone:mobile(row).mobile,admin:false,signedIn:true}
-  const rings=row.calls.map(x=>{const [job,body]=JSON.parse(x);return {job,...unpack(body)}}).filter(r=>!r.answer).map(({job,room})=>({job,room}))
+  const rings=row.calls.map(x=>{const [job,body]=JSON.parse(x);return {job,...unpack(body)}}).filter(r=>!r.answer).map(({job,room,until})=>({job,room,until}))
   return {me,rings,settings:row.settings,view:await view(me,b.rev,area,row,b.catalog)}
  }
  let schedule
@@ -200,7 +200,7 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
    }
    const before=new Map([...db.listings,...db.places,...db.jobs].map(x=>[x.id,JSON.stringify(x)]))
    const changed=x=>before.get(x.id)!==JSON.stringify(x)
-   const result=GS.execute(db,me,c)
+   const result=GS.execute(db,me,c,()=>String(randomInt(100000,1000000)))
    // Clear only the preferred slot that actually made it into a submitted order.
    if(c.op==='order')for(const line of c.lines){
     await q('DELETE FROM gs_interest WHERE account=? AND area=? AND service=? AND EXISTS (SELECT 1 FROM gs_request_slots p WHERE p.account=gs_interest.account AND p.area=gs_interest.area AND p.service=gs_interest.service AND p.workday=? AND p.starts=? AND p.qty=?)',[me.id,c.area,line.service,c.date,line.hour,line.qty])
@@ -235,8 +235,10 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
   return !!(await q('INSERT INTO gs_limits VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET n=gs_limits.n+1 WHERE gs_limits.n<? RETURNING n',[key,Date.now()+ms,n]))[0]
  }
  const cleanup=async()=>{for(const table of ['challenges','limits','rooms','sessions'])await sql('DELETE FROM gs_'+table+' WHERE expires<=?',[Date.now()])}
- async function signal(id,fn){
+ async function signal(id,fn,notify=false){
   return tx(async q=>{
+   // Match the booking writer lock order. Wake both clients on call changes only.
+   if(notify)await q('SELECT rev FROM gs_clock WHERE slot=1'+lock)
    const [item]=await q('SELECT * FROM gs_jobs WHERE id=?'+lock,[id])
    check(item,'forbidden')
    const j=unpack(item.body)
@@ -245,11 +247,15 @@ async function openMarket({url,dbfile,secret=process.env.GS_TEAM_SECRET}){
    if(save){
     if(room)await q('INSERT INTO gs_rooms VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET recipient=excluded.recipient,expires=excluded.expires,body=excluded.body',[id,room.from==='customer'?j.worker:j.customer,room.until,pack(room)])
     else await q('DELETE FROM gs_rooms WHERE id=?',[id])
+    if(notify){
+     const [{rev}]=await q('UPDATE gs_clock SET rev=rev+1 WHERE slot=1 RETURNING rev')
+     for(const account of [j.customer,j.worker])await q('INSERT INTO gs_touches(scope,rev) VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET rev=excluded.rev',['user:'+account,rev])
+    }
    }
    return value
   })
  }
- const rings=async id=>(await sql('SELECT r.id,r.body FROM gs_rooms r JOIN gs_jobs j ON j.id=r.id WHERE r.recipient=? AND r.expires>? AND j.blocking=1 AND (j.customer=? OR j.worker=?)',[id,Date.now(),id,id])).map(x=>({id:x.id,...unpack(x.body)})).filter(x=>!x.answer).map(x=>({job:x.id,room:x.room}))
+ const rings=async id=>(await sql('SELECT r.id,r.body FROM gs_rooms r JOIN gs_jobs j ON j.id=r.id WHERE r.recipient=? AND r.expires>? AND j.blocking=1 AND (j.customer=? OR j.worker=?)',[id,Date.now(),id,id])).map(x=>({id:x.id,...unpack(x.body)})).filter(x=>!x.answer).map(x=>({job:x.id,room:x.room,until:x.until}))
  return {hydrate:url?hydrate:null,view,getJob,signal,rings,revision,command,close,rollback,rate,cleanup,
   since:rev=>sql('SELECT scope,rev FROM gs_touches WHERE rev>?',[rev]),scope,
   challenge:(id,role,nonce,expires)=>sql('INSERT INTO gs_challenges VALUES(?,?,?,?)',[digest(id),role,nonce,expires]),

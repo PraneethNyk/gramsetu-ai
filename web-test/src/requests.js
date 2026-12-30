@@ -3,9 +3,10 @@
 const pendingLabel=()=>t('Waiting for a provider|సేవాదారు కోసం వేచి ఉంది|प्रदाता का इंतज़ार')
 const withdrawLabel=()=>t('Withdraw request|అభ్యర్థన తీసేయండి|अनुरोध हटाएँ')
 const requestLabel=()=>t('Request a provider|సేవాదారుని కోరండి|प्रदाता माँगें')
-let planDefaults=false
+let planDefaults=false,needsDay=false
 function planReview(){
  if(!speech)return ''
+ if(needsDay)return box('“'+e(speech)+'”'+hint(t('Choose the date for your request.|పని తేదీ ఎంచుకోండి.|काम की तारीख चुनें।')),'notice')
  const prompt=planDefaults?
   t('Some details use defaults or your cart date. Check the selections below.|కొన్ని వివరాలకు ముందుగా ఎంచుకున్న విలువలు లేదా కార్ట్ తేదీ వాడాం. కింద తనిఖీ చేయండి.|कुछ विकल्प पहले से चुने गए हैं या कार्ट की तारीख ली गई है। नीचे जाँच लें।'):
   t('Review the service, quantity and time before sending.|సేవ, పరిమాణం, సమయం చూసి పంపండి.|भेजने से पहले सेवा, मात्रा और समय देख लें।')

@@ -1,0 +1,74 @@
+/* Shared touch and keyboard controls for all three roles. */
+:root{--brand:#06624d;--tint:#e5f5eb;--ink:#11362d}
+body[data-role=provider]{--brand:#893f1a;--tint:#fff0df}
+body[data-role=admin]{--brand:#354276;--tint:#e9efff}
+body{font-size:1rem;background:#f6f9f6;color:var(--ink)}
+header{padding-block:11px}
+.roleBar{min-height:42px;padding-block:5px}
+.roleBar .quickLogin,button.compact,.compact,.btn.compact,summary{min-height:44px}
+summary{cursor:pointer;padding:10px 2px;color:var(--brand);font-weight:680}
+.check{display:flex;align-items:center;min-height:46px;gap:10px}
+input[type=checkbox],input[type=radio]{accent-color:var(--brand);flex-shrink:0}
+button,.btn{transition:transform .12s,box-shadow .14s,border-color .14s,background-color .14s;touch-action:manipulation}
+button:active,.btn:active{transform:scale(.966)}
+button.primary,button.primary:hover,.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 2px 4px #142f2417}
+button.on,button[aria-pressed=true],.bar .sel,.bar .sel:hover{background:var(--tint);border-color:var(--brand);color:var(--brand)}
+.bar{box-shadow:0 -3px 14px #1434290a;gap:2px}
+.bar button{font-weight:650;line-height:1.3;min-height:54px}
+.bar .sel svg{stroke-width:2.25}
+:where(button,.btn,summary,a,input,select,textarea):focus-visible{outline:3px solid #a65d00;outline-offset:3px}
+main[aria-busy=true]::after{position:fixed;inset:0 0 auto;content:"";height:4px;background:var(--brand);z-index:34;animation:working 1.1s ease-in-out infinite;pointer-events:none}
+@keyframes working{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.tapEcho{position:fixed;width:38px;height:38px;border-radius:50%;background:#6adbb6a8;pointer-events:none;animation:tap .32s ease-out forwards;z-index:45}
+@keyframes tap{from{transform:translate(-50%,-50%) scale(.25)}to{opacity:0;transform:translate(-50%,-50%) scale(1.6)}}
+.box{border-radius:18px;box-shadow:0 2px 7px #172c2308}
+.box h2,.assignment h2,.workTime h2{margin-top:0}
+main[data-page=home]>.planBox{background:#e5f5eb;gap:12px;border-color:#badcca}
+main[data-page=home] .tile{position:relative;border-color:#d9e8de;box-shadow:0 2px 5px #0a381908;line-height:1.35}
+.tile:after{content:'›';position:absolute;right:13px;top:9px;color:#16604e;font-size:1.3rem}
+.tile small,.box small,.ok small,.notice small{line-height:1.48}
+.jobActions{gap:10px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;margin:0;list-style:none;gap:4px}
+.steps li{display:grid;justify-items:center;align-content:start;gap:4px;font-weight:650;color:#4a655d;font-size:.82rem;text-align:center;position:relative}
+.steps li+li:before{content:'';height:2px;background:#bfd1c8;width:calc(100% - 34px);position:absolute;right:calc(50% + 19px);top:14px}
+.steps span{background:white;border:1px solid #abc7b6;width:30px;height:30px;display:grid;place-items:center;border-radius:50%}
+.steps [aria-current] span,.steps .done span{color:white;background:#08614b;border-color:#08614b}
+.steps [aria-current]{font-weight:800;color:#064f39}
+.steps [aria-current] span{box-shadow:0 0 0 3px #bde5ca}
+.workTime{background:var(--tint);border-color:transparent;gap:4px}
+.workTime strong,.workCode,#workOtp{font-variant-numeric:tabular-nums;font-size:1.52rem;font-weight:780}
+.assignment .workerName{color:var(--brand);font-size:1.18rem}
+.completion{border:2px solid var(--brand)}
+.workCode,#workOtp{display:block;padding:14px 8px;font-size:clamp(1.55rem,7vw,2rem);letter-spacing:.16em;text-align:center}
+.workCode{color:#074735;border-radius:12px;background:#e6f5eb}
+#codeError{color:#9e301b;font-weight:600}
+#codeError:empty{display:none}
+#phoneBar .callPanel{border-color:var(--brand);background:#fff;isolation:isolate;gap:8px;padding:13px 16px}
+.callPanel.incoming{animation:callPulse 1.8s ease-in-out infinite}
+@keyframes callPulse{50%{box-shadow:0 0 0 6px #49c19066}}
+.callPanel .line{flex-wrap:wrap}
+.callPanel .primary{background:#056145;border-color:#056145}
+.callPanel .danger{color:white;background:#a12c21;border-color:#a12c21}
+#phoneBar:not([hidden])~#remoteVoice:not([hidden]){top:145px}
+.bigText{font-size:119%}
+.bigText .bar{padding-inline:5px}
+.bigText .bar button{font-size:.76rem}
+.bigText main{padding-bottom:calc(145px + env(safe-area-inset-bottom))}
+.bigText .logo{font-size:1rem}
+.bigText .roleBar{gap:5px}
+.bigText .bar .sel{font-weight:700}
+.bigText .box .line,.bigText .box .row{flex-wrap:wrap}
+.bigText .tiles{grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr))}
+@media(max-width:390px){.bigText .roleBar .quickLogin{padding-inline:8px}.bigText .grid{grid-template-columns:1fr}.steps li{font-size:.76rem}}
+@media(min-width:850px){
+ body{background:#f2f7f3}
+ header,.roleBar{padding-inline:max(5%,calc((100% - 930px)/2))}
+ main{max-width:900px}
+ .bar{border-radius:22px 22px 0 0;max-width:900px;padding-inline:36px}
+ .bar button{flex-direction:row;gap:10px;font-size:.98rem}
+ main[data-page=home] .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ main[data-page=home]>.planBox{padding:24px}
+}
+@media(hover:hover){.tile:hover,.list button:hover{box-shadow:0 4px 12px #0f4f2c18;border-color:var(--brand)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;transform-origin:center}button:active,.btn:active{transform:none}}
+@media(forced-colors:active){.steps [aria-current] span,.bar .sel,button[aria-pressed=true]{outline:2px solid Highlight}}

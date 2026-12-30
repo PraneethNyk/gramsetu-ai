@@ -76,11 +76,17 @@ Each returned job has a reciprocal `farmMate` job ID. Send `mate` and `mateRev` 
 
 | Actor | Commands and transitions |
 | --- | --- |
-| Provider | accept confirms a direct request or quotes an enquiry. counter changes price or time. decline permits a rematch where supported. go, start and finish record progress |
-| Customer | agree approves a change, replace selects a new eligible provider, cancel releases an eligible booking, complete confirms inspection, paidByUser records cash handed over, rate records 1–5 stars |
+| Provider | accept confirms a direct request or quotes an enquiry. counter changes price or time. decline permits a rematch where supported. assign proposes a worker for one confirmed service. go, start and finish record progress. verifyCode checks the customer’s completion code |
+| Customer | agree approves a change, replace selects a new eligible provider, cancel releases an eligible booking, workerChoice responds to a team proposal, issueCode and revokeCode control completion, paidByUser records cash handed over, rate records 1–5 stars |
 | Provider after payment | release with checked true creates one cash receipt for the job |
 | Customer or assigned provider | message, issue and an in-browser audio call via offer, read, answer, hangup |
 | Admin | resolve handles a dispute. Historical platform settlement commands do not enable online payments for new orders |
+
+## Delegation and customer inspection
+
+Supply the current job `id` and `rev` with each action. The provider may propose one consenting team member with `assign` and `{name, consent:true}` or take the job back with `{self:true}`. Only a name is recorded. A delegate gets no sign-in, payment or contact privileges. Each named proposal needs an affirmative customer `workerChoice` with `{accept:true}` before `go`. Declining with `accept:false` leaves the service confirmed but blocks that worker. The other service in a joint order is unchanged.
+
+The server measures work from `start` to `finish` in milliseconds using `startedAt` and `finishedAt`. Once in `review`, the customer checks the work and requests `issueCode` with `{inspected:true}`. Only that customer’s current view contains the six-digit `completionCode`. The assigned provider sends `verifyCode` with `{code}` as a string. Never log the request, display codes to staff or copy them to a chat. Each attempt requires a fresh request key, except an identical transport retry. A code expires after ten minutes, five failed attempts, withdrawal, a dispute or a successful verification. Success records `verifiedAt`, clears the code and moves only that service to `due`. A payment must still be recorded separately.
 
 ## AI and error behavior
 

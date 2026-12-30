@@ -157,7 +157,7 @@ const phoneRE=/^[6-9]\d{9}$/
 function str(x,min=1,max=70){need(typeof x==='string'&&x.trim().length>=min&&x.trim().length<=max&&!/[<>|\x00-\x1f]/.test(x));return x.trim()}
 function int(n,lo,hi){need(Number.isSafeInteger(n)&&n>=lo&&n<=hi);return n}
 const safeText=s=>!/(?:[0-9०-९౦-౯][\s.()+_-]*){8}|@|https?:|www[.]/i.test(s)
-function main(d,u,c){
+function main(d,u,c,makeCode){
  need(u&&u.id&&c&&typeof c.op==='string')
  const admin=u.admin===true,op=c.op,place=id=>by(d.places,id),ls=d.listings,now=Date.now(),uid=u.id
  const event=(id,what)=>d.events.push({id,what,at:now,actor:uid})
@@ -288,6 +288,7 @@ function main(d,u,c){
   const n=by(ls,provider);need(n&&times.includes(h)&&getDays().includes(date)&&eligible(d,n,j.area,j.service,date,h,j.qty,j.id,j.customer),'busy')
   need(total===n.price*j.qty,'price')
   j.previous.unshift({name:j.name,total:j.total,date:j.date,hour:j.hour})
+  delete j.assignment
   Object.assign(j,{name:n.name,worker:n.owner,provider:n.id,hour:h,end:h+duration(item(j.service),j.qty),date,total})
  }
  const twin=j.bundle&&d.jobs.find(x=>x.id!==j.id&&x.cart===j.cart)
@@ -298,12 +299,30 @@ function main(d,u,c){
   for(const x of pair){if(item(x.service).group==='shop')by(ls,x.provider).stock+=x.qty;stamp(x,'cancelled')}
  }
  switch(op){
+ case 'assign':{
+  check(worker,['confirmed']);need(l.status==='approved','forbidden')
+  if(c.self===true){delete j.assignment;event(j.id,'selfAssigned')}
+  else{
+   const name=str(c.name,2,40).normalize('NFC')
+   need(c.consent===true,'consent')
+   need(/^[\p{L}][\p{L}\p{M} .'’\-]*$/u.test(name)&&safeText(name),'workerName')
+   need(!mate?.assignment||norm(mate.assignment.name)!==norm(name),'sameWorker')
+   j.assignment={name,status:'pending',at:now}
+   event(j.id,'workerProposed')
+  }
+  j.rev++;break
+ }
+ case 'workerChoice':
+  check(owner,['confirmed']);need(j.assignment?.status==='pending'&&typeof c.accept==='boolean','stale')
+  j.assignment.status=c.accept?'accepted':'declined'
+  j.assignment.decidedAt=now
+  j.rev++;event(j.id,c.accept?'workerAccepted':'workerDeclined');break
  case 'message':
   check(worker||owner,['enquiry','quoted','requested','changed','confirmed','travelling','working','review'])
   need(safeText(c.text)&&l.status==='approved','private');need(j.messages.length<60,'limit')
   j.messages.push({from:worker?'provider':'customer',text:str(c.text,1,280),at:now});j.rev++;break
  case 'accept':check(worker,['requested','enquiry']);recheck();decide(prev==='enquiry'?'quoted':'confirmed');break
- case 'decline':check(worker,['enquiry','quoted','requested','confirmed','travelling','changed']);if(twin||mate||l.stock!=null){cancelAll();break}j.excluded=[...(j.excluded||[]),l.id];stamp(j,'rematch');break
+ case 'decline':check(worker,['enquiry','quoted','requested','confirmed','travelling','changed']);if(twin||mate||l.stock!=null){cancelAll();break}delete j.assignment;j.excluded=[...(j.excluded||[]),l.id];stamp(j,'rematch');break
  case 'replace':check(owner,['enquiry','quoted','rematch','confirmed','requested','changed']);need(!twin&&!mate&&l.stock==null,'load');j.messages=[];j.terms='';need(!(j.excluded||[]).includes(c.provider));change(c.provider,c.hour,c.date,c.total);stamp(j,'requested');break
  case 'counter':check(worker,['requested','enquiry']);need(!mate,'state');recheck();j.terms=str(c.terms||'',0,160);need(safeText(j.terms),'private')
    if(twin)need(j.service==='haul'?c.hour>twin.hour:c.hour<twin.hour,'load')
@@ -312,11 +331,31 @@ function main(d,u,c){
    j.total=int(c.total,1,50000*j.qty);j.hour=c.hour;j.end=c.hour+duration(item(j.service),j.qty);stamp(j,'changed');break
  case 'agree':check(owner,['changed','quoted']);recheck();need(c.total===j.total+(mate?mate.total:0),'price');decide('confirmed');break
  case 'cancel':need(owner,'forbidden');cancelAll();break
- case 'go':check(worker,['confirmed']);if(twin&&j.service==='haul')need(['review','due','sent','funded','paid'].includes(twin.state),'load');if(twin&&j.service!=='haul')need(twin.state==='confirmed','load');need(l.status==='approved');stamp(j,'travelling');break
- case 'start':check(worker,['travelling']);need(l.status==='approved');need(now>=slotTime(j.date,j.hour)-1800000,'early');stamp(j,'working');break
- case 'finish':check(worker,['working']);stamp(j,'review');break
- case 'complete':check(owner,['review']);stamp(j,'due');break
- case 'issue':need(safeText(c.reason),'private');check(owner||worker,['travelling','working','review','due','sent','funded']);j.held=prev;j.issue=str(c.reason,2,120);stamp(j,'hold');break
+ case 'go':check(worker,['confirmed']);need(!j.assignment||j.assignment.status==='accepted','assignment');if(twin&&j.service==='haul')need(['review','due','sent','funded','paid'].includes(twin.state),'load');if(twin&&j.service!=='haul')need(twin.state==='confirmed','load');need(l.status==='approved');stamp(j,'travelling');break
+ case 'start':check(worker,['travelling']);need(l.status==='approved');need(now>=slotTime(j.date,j.hour)-1800000,'early');j.startedAt=now;stamp(j,'working');break
+ case 'finish':
+  check(worker,['working'])
+  j.finishedAt=now
+  j.startedAt??=j.log.find(x=>x.state==='working')?.at
+  stamp(j,'review');break
+ case 'issueCode':
+  check(owner,['review']);need(c.inspected===true&&typeof makeCode==='function','consent')
+  need(!j.codeUntil||j.codeUntil<=now,'stale')
+  j.completionCode=makeCode();j.codeUntil=now+600000;j.tries=0
+  j.rev++;event(j.id,'codeIssued');break
+ case 'revokeCode':
+  check(owner,['review']);need(j.completionCode,'stale')
+  clearCode(j);j.rev++;event(j.id,'codeRevoked');break
+ case 'verifyCode':
+  check(worker,['review']);need(l.status==='approved','forbidden')
+  need(j.completionCode&&j.codeUntil>now,'expiredCode')
+  if(typeof c.code!=='string'||digits(c.code)!==j.completionCode){
+   // Commit the attempt in the same transaction, even when the answer is wrong.
+   if(++j.tries>=5){clearCode(j);j.rev++;event(j.id,'codeLocked')}
+   return {codeError:j.completionCode?'wrongCode':'expiredCode'}
+  }
+  clearCode(j);j.verifiedAt=now;stamp(j,'due');break
+ case 'issue':need(safeText(c.reason),'private');check(owner||worker,['travelling','working','review','due','sent','funded']);clearCode(j);j.held=prev;j.issue=str(c.reason,2,120);stamp(j,'hold');break
  case 'resolve':need(safeText(c.reason),'private');check(admin,['hold']);j.resolution=str(c.reason,2,120);need(!c.cancel||['travelling','working','review'].includes(j.held),'state');stamp(j,c.cancel?'cancelled':j.held);break
  case 'paidByUser':check(owner,['due']);j.customerRef=j.method==='cash'?'cash':str(c.ref,4,48);if(j.method==='platform')need(!d.jobs.some(x=>x.id!==j.id&&x.customerRef===j.customerRef),'duplicate');stamp(j,'sent');break
  case 'verifyFunds':check(admin&&j.method==='platform',['sent']);need(c.checked===true);stamp(j,'funded');break
@@ -331,6 +370,7 @@ function main(d,u,c){
  }
  return j.id
 }
+function clearCode(j){delete j.completionCode;delete j.codeUntil;delete j.tries}
 function apply(d,u,c){const db=JSON.parse(JSON.stringify(d));const result=main(db,u,c);db.rev++;return {db,result}}
 function view(d,u,delta=false){
  const uid=u.id,admin=u.admin===true,staff=u.role==='provider'
@@ -338,6 +378,10 @@ function view(d,u,delta=false){
    let x={...j},contact=activeContact.includes(j.state)&&by(d.listings,j.provider)?.status==='approved'
    if(j.customer!==uid&&!admin&&!contact)delete x.address
    if(!admin&&j.customer!==uid)delete x.customerRef
+   delete x.tries
+   if(j.customer!==uid||u.role!=='customer'||j.state!=='review'||!(j.codeUntil>Date.now()))delete x.completionCode
+   if(!x.startedAt)x.startedAt=j.log?.find(row=>row.state==='working')?.at
+   if(!x.finishedAt)x.finishedAt=j.log?.find(row=>row.state==='review')?.at
    return x
  })
  const listings=delta?[]:d.listings.filter(l=>admin||(staff?l.owner===uid:l.status==='approved'&&l.active&&enabled(d,l.base,l.service))).map(l=>{let x={...l};if(!admin){delete x.phone;if(!staff)delete x.opt}return x})

@@ -3,7 +3,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path')
 const openMarket=require('./store.cjs')
 const createMarket=require('./market.cjs')
 const sites={admin:'https://gramsetu-ai-admin-private.onrender.com',provider:'https://gramsetu-ai-provider-private.onrender.com',customer:'https://gramsetu-ai-customer-pilot.onrender.com'}
-const exposed=new Set('invalid credentials profileExpired mobile longer rotate locked limit disabled exists consent forbidden private busy stale price state early load duplicate range verify unconfirmed phone aiUnavailable googleOnly oauthFormat'.split(' '))
+const exposed=new Set('invalid credentials profileExpired mobile longer rotate locked limit disabled exists consent forbidden private busy stale price state early load duplicate range verify unconfirmed phone wrongCode expiredCode assignment sameWorker workerName aiUnavailable googleOnly oauthFormat'.split(' '))
 function operator({role,env,store,origins=sites,identity,request,html}){
  if(!['admin','provider'].includes(role))throw Error('Invalid service role')
  const market=role==='admin'?createMarket(store,{env,identity,request}):null
