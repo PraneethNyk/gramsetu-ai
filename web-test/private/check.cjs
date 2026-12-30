@@ -81,7 +81,8 @@ async function run(){
   await cmd('customer',c,wanted)
   assert.deepEqual((await read('customer',c)).interest.map(r=>({...r})),[{area,service:'helper',date:order.date,hour:7,qty:1}])
   assert.deepEqual(Object.keys((await read('admin',admin)).interest[0]).sort(),['area','count','service'])
-  assert.deepEqual((await read('customer',await create('customer'))).interest,[])
+  const second=await create('customer')
+  assert.deepEqual((await read('customer',second)).interest,[])
   await cmd('customer',c,{...wanted,active:false})
   assert.deepEqual((await read('customer',c)).interest,[])
   await cmd('customer',c,wanted)
@@ -223,6 +224,74 @@ async function run(){
   assert.equal(await stock(),14)
   assert.equal(GS.by((await read('provider',s2)).jobs,pair[1]).state,'cancelled')
   console.log('PASS compost and tractor order, atomic stale-price rejection and stock restoration')
+  async function verifyFarmBookings(){
+   const farmListing=async(token,service,name,price)=>{
+    const ref=(await cmd('provider',token,{...application,base:'wana',areas:['wana'],slots:[7,9,11,14,16],service,name,price})).result
+    await cmd('admin',admin,{...verify,id:ref})
+    return ref
+   }
+   const tractor=await farmListing(s,'tractor','QA Tractor',1000)
+   const crew=await farmListing(s,'workers','QA Crew',500)
+   const other=await farmListing(s2,'workers','Other Crew',500)
+   const farm={...order,area:'wana',date:GS.day(3),together:true,consult:false,lines:[
+    {service:'tractor',provider:tractor,hour:7,qty:1,total:1000},
+    {service:'workers',provider:crew,hour:7,qty:1,total:500}
+   ]}
+   const [plough,team]=farm.lines,independent={...team,provider:other}
+   const preview=await read('customer',c)
+   const problem=lines=>GS.cartIssue(preview,lines,'wana',farm.date,'customer')
+   assert(GS.farmPair(preview,farm.lines))
+   assert(!problem(farm.lines)&&!problem([team,plough]))
+   assert(!problem([plough,independent])&&!GS.farmPair(preview,[plough,independent]))
+   assert.equal(problem([team,{...plough,hour:14}]).reason,'overlap')
+   assert(!problem([team,{...plough,hour:16}]))
+   assert.equal(problem([plough,{...team,total:1}]).reason,'price')
+   assert.equal(problem([{...team,hour:14}]).reason,'slot')
+   const initialJobs=preview.jobs.length
+   await assert.rejects(cmd('customer',c,{...farm,together:false}),/busy/)
+   for(const lines of [[team,team],[plough,independent],[team,{...plough,hour:9}],[plough,team,independent]]){
+    await assert.rejects(cmd('customer',c,{...farm,lines}),/busy/)
+   }
+   await assert.rejects(cmd('customer',c,{...farm,lines:[plough,{...team,total:1}]}),/price/)
+   assert.equal((await read('customer',c)).jobs.length,initialJobs)
+   const key=uid(),booked=(await cmd('customer',c,farm,key)).result
+   assert.deepEqual((await cmd('customer',c,farm,key)).result,booked)
+   const [one,two]=booked
+   const both=async(state)=>{
+    const {jobs}=await read('customer',c)
+    for(const id of booked)assert.equal(GS.by(jobs,id).state,state)
+   }
+   await both('requested')
+   await assert.rejects(cmd('customer',second,farm),/busy/)
+   await assert.rejects(cmd('customer',second,{...farm,together:false,lines:[{...plough,hour:14}]}),/busy/)
+   await assert.rejects(act('provider',s,one,'accept'),/stale/)
+   await assert.rejects(act('provider',s,one,'counter',{hour:7,total:1000}),/state/)
+   await assert.rejects(act('customer',c,two,'replace',{provider:other,hour:7,date:farm.date,total:500}),/load/)
+   await act('provider',s,two,'message',{text:'Ready with crew'})
+   await assert.rejects(act('provider',s,one,'accept',{mate:two,mateRev:1}),/stale/)
+   await cmd('provider',s,{op:'availability',id:crew,active:false})
+   await assert.rejects(act('provider',s,one,'accept',{mate:two,mateRev:2}),/busy/)
+   await both('requested')
+   await cmd('provider',s,{op:'availability',id:crew,active:true})
+   await act('provider',s,one,'accept',{mate:two,mateRev:2})
+   await both('confirmed')
+   await act('customer',c,two,'cancel',{mate:one,mateRev:2})
+   await both('cancelled')
+   const [a,b]=(await cmd('customer',c,{...farm,consult:true,lines:[team,plough]})).result
+   await act('provider',s,b,'accept',{mate:a,mateRev:1})
+   await assert.rejects(act('customer',c,a,'agree',{mate:b,mateRev:2,total:500}),/price/)
+   await act('customer',c,a,'agree',{mate:b,mateRev:2,total:1500})
+   assert.equal(GS.by((await read('customer',c)).jobs,b).state,'confirmed')
+   await act('provider',s,a,'decline',{mate:b,mateRev:3})
+   assert.equal(GS.by((await read('customer',c)).jobs,b).state,'cancelled')
+   const separate={...farm,together:false,lines:[plough,independent]}
+   const ids=(await cmd('customer',c,separate)).result
+   await act('provider',s,ids[0],'accept')
+   assert.equal(GS.by((await read('provider',s2)).jobs,ids[1]).state,'requested')
+   await act('provider',s2,ids[1],'accept')
+   console.log('PASS Wanaparthy 07:00 tractor + workers INR 1500, joint and separate calendars, stale quotes, cancellation, duplicate and overlap guards')
+  }
+  await verifyFarmBookings()
   const recovery=market(db,{env,identity:async(value,client,nonce,allowed)=>{
    assert.equal(allowed,hash(owner))
    return {subject:uid(),emailHash:value===nonce?allowed:hash('other@example.invalid')}

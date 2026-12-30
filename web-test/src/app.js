@@ -167,12 +167,19 @@ function mic(){
  if(!Engine)return toast(t('Use the keyboard microphone or type.|కీబోర్డ్ మైక్ వాడండి.|कीबोर्ड माइक का उपयोग करें।'))
  const r=new Engine();r.lang=locale();r.onresult=x=>heard(x.results[0][0].transcript);r.onerror=voiceFailed;r.start()
 }
-function avail(h){return GS.options(d,replacing?job(replacing).area:active?.area,service,date,h,qty,replacing,me.id).filter(l=>!replacing||!(job(replacing).excluded||[]).includes(l.id))}
+function avail(h){
+ const list=GS.options(d,replacing?job(replacing).area:active?.area,service,date,h,qty,replacing,me.id)
+ if(replacing)return list.filter(l=>!(job(replacing).excluded||[]).includes(l.id))
+ if(!cart.length)return list
+ const compatible=list.filter(l=>!availability(previewLine(l,h)))
+ return compatible.length?compatible:list
+}
 function openService(id,n=1,replace='',suggestion=null){
  scopeData={};delivery='';service=id;qty=n;replacing=replace;folder=GS.item(id).group
  if(replace||!cart.length)date=GS.getDays().includes(job(replace)?.date)?job(replace).date:GS.day(1)
  if(!replace&&!cart.length&&GS.getDays().includes(suggestion?.date))date=suggestion.date
- hour=GS.times.includes(suggestion?.hour)?suggestion.hour:GS.times.find(h=>avail(h).length)||GS.times.find(h=>GS.requestable(service,date,h,qty))||7
+ const preferred=!replace&&cart.length?GS.times.find(at=>avail(at).some(l=>!availability(previewLine(l,at)))):null
+ hour=GS.times.includes(suggestion?.hour)?suggestion.hour:preferred||GS.times.find(h=>avail(h).length)||GS.times.find(h=>GS.requestable(service,date,h,qty))||7
  planDefaults=!!speech&&(!suggestion||suggestion.date!==date||suggestion.hour!==hour||suggestion.qty!==qty)
  pid='';navigate('detail')
 }
@@ -197,10 +204,18 @@ function detailUI(){const s=GS.item(service),list=avail(hour),rep=job(replacing)
  h(t('Choose a provider|సేవాదారుని ఎంచుకోండి|सेवा देने वाला चुनें'))+
  (list.length?box(list.map(l=>btn('provider','<span class="glyph">'+e(l.name[0])+'</span><span class="wide">'+e(l.name)+hint(label(l.base)+' · '+l.exp+t(' yr experience| సం. అనుభవం| वर्ष अनुभव'))+'</span>'+money(qty*l.price)+(l.id===pid?icon('check'):'') ,l.id===pid?'on':'',l.id)).join(''),'list'):
  box(paused?t('This service is paused in your area.|మీ ప్రాంతంలో ఈ సేవ నిలిపివేశారు.|यह सेवा यहाँ बंद है।'):unlisted?t('No approved provider covers this address yet.|ఇంకా ఈ చిరునామాకు సేవాదారులు లేరు.|अभी यहाँ कोई सेवा प्रदाता नहीं है।'):t('No match at this time. Try another slot, date or address.|ఈ సమయానికి సేవ లేదు. వేరే సమయం, తేదీ లేదా చిరునామా ఎంచుకోండి.|इस समय कोई उपलब्ध नहीं। समय, दिन या पता बदलें।')+(rep?'':go('location',T('location'),'full')),'notice stack')))+
- (chosenL?(!rep?(isShop(service)?shopUI(chosenL):scopeUI()):'')+box(line('<b>'+money(chosenL.price)+' × '+qty+'</b>','<span class="num">'+money(qty*chosenL.price)+'</span>')+hint(T('payment'))+btn('listen',icon('voice')+t('Hear quote|ధర వినండి|दाम सुनें'))+btn('add',rep?t('Request this change|మార్పు కోరండి|बदलाव भेजें'):t('Add to cart|కార్ట్‌లో చేర్చండి|कार्ट में जोड़ें'),'primary')):'')+(!rep?cartButton():'')
+ (chosenL?(!rep?selectionInfo(chosenL)+(isShop(service)?shopUI(chosenL):scopeUI()):'')+box(line('<b>'+money(chosenL.price)+' × '+qty+'</b>','<span class="num">'+money(qty*chosenL.price)+'</span>')+hint(T('payment'))+btn('listen',icon('voice')+t('Hear quote|ధర వినండి|दाम सुनें'))+btn('add',rep?t('Request this change|మార్పు కోరండి|बदलाव भेजें'):t('Add to cart|కార్ట్‌లో చేర్చండి|कार्ट में जोड़ें'),'primary')):'')+(!rep?cartButton():'')
 }
 function summary(l,ix=-1){return line(picture(l.service),'<span class="wide"><b>'+sname(l.service)+'</b>'+hint(e(l.name||listing(l.provider)?.name)+' · '+l.qty+' × '+unit(l.service)+' · '+time(l.hour))+'</span><strong>'+money(l.total)+'</strong>'+(ix>=0?btn('drop',icon('close'),'flat',ix):''))}
-function cartUI(){return title(T('cart'))+(!cart.length?box(T('empty')+go('home',T('all'))):placeButton()+h(fmt(date))+box(cart.map((l,i)=>summary(l,i)+hint(e(l.scope))).join('')+line('<b>'+T('price')+'</b>','<span class="num">'+money(cartTotal())+'</span>')+hint(t('Every service has its own confirmation and payment.|ప్రతి సేవకు వేరు నిర్ధారణ, చెల్లింపు.|हर सेवा की पुष्टि और भुगतान अलग है।')))+go('home','＋ '+T('all'))+go('checkout',T('next')+' →','primary'))}
+function cartUI(){
+ if(!cart.length)return title(T('cart'))+box(T('empty')+go('home',T('all')))
+ const issue=availability(),together=GS.farmPair(d,cart)
+ return title(T('cart'))+placeButton()+h(fmt(date))+
+  box(cart.map((l,i)=>summary(l,i)+hint(e(l.scope))).join('')+line('<b>'+T('price')+'</b>','<span class="num">'+money(cartTotal())+'</span>')+
+   (together?'':hint(t('Every service has its own confirmation and payment.|ప్రతి సేవకు వేరు నిర్ధారణ, చెల్లింపు.|हर सेवा की पुष्टि और भुगतान अलग है।'))))+
+  (issue?cartWarning(issue):together?farmInfo():'')+go('home','＋ '+T('all'))+
+  (issue?'':go('checkout',T('next')+' →','primary'))
+}
 const phoneAttr='type="tel" inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 digits"'
 function checkoutUI(){if(!active||!cart.length)return cartUI()
  return title(t('Who is this for?|ఎవరి కోసం?|किसके लिए?'))+placeButton()+
@@ -214,7 +229,20 @@ function checkoutUI(){if(!active||!cart.length)return cartUI()
 
 const statusText={requested:'Waiting for provider|సేవాదారు అంగీకరించాలి|जवाब का इंतज़ार',changed:'New quote · approval needed|కొత్త ధర • అనుమతి కావాలి|नया प्रस्ताव',rematch:'Choose a replacement|మరొకరిని ఎంచుకోండి|दूसरा प्रदाता चुनें',confirmed:'Confirmed|అంగీకరించారు|पुष्टि हुई',travelling:'On the way|దారిలో ఉన్నారు|रास्ते में',working:'In progress|పని జరుగుతోంది|काम जारी',review:'Check completed work|పని తనిఖీ చేయండి|काम की जाँच करें',due:'Work approved · payment due|పని ఆమోదం • చెల్లించాలి|काम स्वीकारा • भुगतान बाकी',sent:'Payment reported · awaiting check|చెల్లింపు పరిశీలన|भुगतान की जाँच बाकी',funded:'Funds verified · payout pending|నిధులు ధృవీకరించారు|प्राप्ति सत्यापित • भुगतान बाकी',paid:'Paid|చెల్లించారు|भुगतान हुआ',cancelled:'Cancelled|రద్దయింది|रद्द',hold:'Disputed · payment on hold|ఫిర్యాదు • చెల్లింపు నిలిపివేత|विवाद • भुगतान रुका',pending:'Under review|పరిశీలనలో ఉంది|समीक्षा जारी',approved:'Approved|ఆమోదించారు|मंज़ूर',rejected:'Declined|తిరస్కరణ|अस्वीकृत',suspended:'Suspended|నిలిపివేశారు|निलंबित'}
 const state=k=>t(statusText[k]||k)
-const jobList=jobs=>jobs.length?box(jobs.map(j=>btn('job','<span class="wide">'+tag(state(j.state))+' '+hint(e(j.id)+' · '+fmt(j.date)+' · '+label(j.area))+summary(j)+'</span>','left',j.id)).join(''),'list'):box(T('empty'))
+// Pending joint requests need one reply. After confirmation each service
+// has its own progress, payment and receipt.
+function groupedJobs(jobs){
+ const rows=new Map(jobs.map(j=>[j.id,j]))
+ return jobs.filter(j=>!j.farmMate||j.service!=='workers'||!['requested','enquiry','quoted'].includes(j.state)||rows.get(j.farmMate)?.state!==j.state)
+}
+function jobList(jobs){
+ if(!jobs.length)return box(T('empty'))
+ return box(groupedJobs(jobs).map(j=>{
+  const mate=j.farmMate&&['requested','enquiry','quoted'].includes(j.state)&&job(j.farmMate)
+  return btn('job','<span class="wide">'+tag(state(j.state))+' '+hint(e(j.id)+' · '+fmt(j.date)+' · '+label(j.area))+
+   summary(j)+(mate?summary(mate)+'<b>'+t(farmTitle)+' · '+money(j.total+mate.total)+'</b>':'')+'</span>','left',j.id)
+ }).join(''),'list')
+}
 function jobsUI(){return line(title(T('jobs')),btn('refresh',T('refresh'),'compact'))+savedRequests()+(d.interest?.length&&!d.jobs.length?'':jobList(d.jobs.filter(j=>j.customer===me.id)))+go('home',T('all'))}
 const dial=(phone,txt=T('call'))=>phone&&(GS.phoneRE.test(phone)||phone==='112')?'<a class="btn full" href="tel:'+(phone==='112'?'':'+91')+e(phone)+'">'+icon('call',20)+txt+' · '+e(phone)+'</a>':''
 
@@ -224,18 +252,25 @@ function jobUI(){
  const cmd=(op,text,c='primary')=>btn('jobAction',t(text),c,op)
 
  let out=line(title(e(j.id)),tag(state(s)))+box(summary(j)+hint(fmt(j.date)+' · '+time(j.hour)+' · '+label(j.area))+(j.address?'<p>'+e(j.address.name)+' · '+e(j.address.landmark)+'</p>'+(j.address.point?anchor('https://www.google.com/maps/search/?api=1&query='+j.address.point.join(','),t('Open map|మ్యాప్ తెరువు|मानचित्र खोलें'),'btn'):''):'')+(j.note?hint(e(j.note)):'')+hint(T(j.method))+(old?box(t('Previous|మునుపు|पहले')+' · '+e(old.name)+' · '+fmt(old.date)+' · '+time(old.hour)+' · '+money(old.total),'notice'):''))
+ const mate=j.farmMate&&job(j.farmMate),joint=mate&&GS.beforeStart(j)&&GS.beforeStart(mate)
+ if(mate)out+=farmLink(j,mate)
  out+=threadUI(j)
 
  let actions=''
- if(w&&['requested','enquiry'].includes(s))actions+=cmd('accept',s==='enquiry'?'Conditions work · send quote|షరతులు సరే • ధర పంపు|शर्तें मंज़ूर • दाम भेजें':'Accept this job|పని అంగీకరించు|काम स्वीकारें')+'<details><summary>'+t('Suggest a new time or price|కొత్త సమయం లేదా ధర|समय या कीमत बदलें')+'</summary>'+form('counter',input('terms',t('Your conditions|మీ షరతులు|आपकी शर्तें'),'','maxlength="160"')+select('counterTime',t('Time|సమయం|समय'),GS.times.map(n=>[n,time(n)]),j.hour)+input('total',T('price')+' ₹',j.total,'required type="number" min="1"'),T('submit'),'stack')+'</details>'
- if(w&&['enquiry','quoted','requested','changed','confirmed','travelling'].includes(s))actions+=cmd('decline','Cannot take this job|నేను చేయలేను|काम नहीं कर सकता','danger')
+ if(w&&mate&&['requested','enquiry'].includes(s)){
+  const choice=s==='enquiry'?'Quote for both|రెండింటి ధర పంపండి|दोनों का दाम भेजें':'Accept both|రెండూ అంగీకరించండి|दोनों स्वीकारें'
+  actions+=cmd('accept',t(choice)+' · '+money(j.total+mate.total))
+ }
+ if(w&&!mate&&['requested','enquiry'].includes(s))actions+=cmd('accept',s==='enquiry'?'Conditions work · send quote|షరతులు సరే • ధర పంపు|शर्तें मंज़ूर • दाम भेजें':'Accept this job|పని అంగీకరించు|काम स्वीकारें')+'<details><summary>'+t('Suggest a new time or price|కొత్త సమయం లేదా ధర|समय या कीमत बदलें')+'</summary>'+form('counter',input('terms',t('Your conditions|మీ షరతులు|आपकी शर्तें'),'','maxlength="160"')+select('counterTime',t('Time|సమయం|समय'),GS.times.map(n=>[n,time(n)]),j.hour)+input('total',T('price')+' ₹',j.total,'required type="number" min="1"'),T('submit'),'stack')+'</details>'
+ if(w&&['enquiry','quoted','requested','changed','confirmed','travelling'].includes(s))actions+=cmd('decline',joint?'Decline both|రెండూ తిరస్కరించండి|दोनों अस्वीकार करें':'Cannot take this job|నేను చేయలేను|काम नहीं कर सकता','danger')
  if(w&&s==='confirmed')actions+=cmd('go','On my way|బయలుదేరాను|निकल गया हूँ')
  if(w&&s==='travelling')actions+=cmd('start','Start service|పని మొదలు|काम शुरू करें')
  if(w&&s==='working')actions+=cmd('finish',isShop(j.service)?'Bags ready for pickup|సంచులు సిద్ధం|बोरियाँ तैयार':'Finish and ask for review|పూర్తి చేసి ఆమోదం కోరండి|काम पूरा, जाँच माँगें')
  if(u&&s==='changed')actions+=cmd('agree',t('Approve quote|ధర అంగీకరించు|प्रस्ताव स्वीकारें')+' · '+money(j.total))
- if(u&&s==='quoted')actions+=cmd('agree',t('Confirm booking|బుకింగ్ ఖరారు|बुकिंग पक्की करें')+' · '+money(j.total))
- if(u&&!j.bundle&&!isShop(j.service)&&['enquiry','quoted','requested','confirmed','changed','rematch'].includes(s))actions+=btn('reschedule',t('Change provider or slot|సేవాదారు లేదా సమయం మార్చు|प्रदाता या समय बदलें'))
- if(u&&['enquiry','quoted','requested','confirmed','changed','rematch','travelling'].includes(s))actions+=cmd('cancel','Cancel booking|బుకింగ్ రద్దు|बुकिंग रद्द करें','danger')
+ if(u&&s==='quoted'&&mate)actions+=cmd('agree',t('Confirm both|రెండూ ఖరారు చేయండి|दोनों पक्के करें')+' · '+money(j.total+mate.total))
+ if(u&&s==='quoted'&&!mate)actions+=cmd('agree',t('Confirm booking|బుకింగ్ ఖరారు|बुकिंग पक्की करें')+' · '+money(j.total))
+ if(u&&!mate&&!j.bundle&&!isShop(j.service)&&['enquiry','quoted','requested','confirmed','changed','rematch'].includes(s))actions+=btn('reschedule',t('Change provider or slot|సేవాదారు లేదా సమయం మార్చు|प्रदाता या समय बदलें'))
+ if(u&&['enquiry','quoted','requested','confirmed','changed','rematch','travelling'].includes(s))actions+=cmd('cancel',joint?'Cancel both|రెండూ రద్దు చేయండి|दोनों रद्द करें':'Cancel booking|బుకింగ్ రద్దు|बुकिंग रद्द करें','danger')
  if(u&&s==='review')actions+=cmd('complete','I checked the work · approve|పని చూసి ఆమోదిస్తున్నాను|काम जाँचा और स्वीकारा')
  if(u&&s==='due')actions+=form('paidByUser',(j.method==='cash'?'':input('payRef',t('External payment reference|చెల్లింపు సూచిక|भुगतान संदर्भ'),'','required minlength="4" maxlength="48"'))+hint(t('Record a payment made outside this app. No money is transferred here.|బయట చేసిన చెల్లింపు మాత్రమే నమోదు.|बाहर किए भुगतान का रिकॉर्ड। यहाँ पैसे नहीं कटते।'))+check('paidOK',t('I paid|చెల్లించాను|मैंने भुगतान किया')+' '+money(j.total),false,'required'),t('Record payment|చెల్లింపు నమోదు|भुगतान दर्ज करें'),'stack')
  if(a&&s==='sent'&&j.method==='platform')actions+=form('verifyFunds',e(j.customerRef)+check('checked',t('I matched incoming funds to this job|నిధులు వచ్చాయని చూశాను|राशि मिलाई'),false,'required'),t('Verify funds|ధృవీకరించు|जाँचें'),'stack')
@@ -393,9 +428,15 @@ async function action(k,x){
  if(cart.length>=8||cart.some(v=>v.provider===pid&&v.hour===hour))throw Error('duplicate')
  return addLine(z)}
  case 'drop':if(cart.some(l=>l.bundle))cart=[];else cart.splice(+x,1);return render()
- case 'order':{const ids=await change({op:'order',consult,area:active.area,date,lines:cart,address:{...book,landmark:active.landmark,point:active.point},note:book.note,method:book.method});current=ids[0];resetBasket();return navigate(ids.length===1?'job':'jobs')}
+ case 'adjustCart':return adjustCart(x)
+ case 'order':return placeOrder(x)
  case 'job':current=x;return navigate('job')
- case 'jobAction':if(['decline','cancel','complete','finish','agree'].includes(x)&&!ask())return;return updateJob(x,{total:j.total})
+ case 'jobAction':{
+  if(['decline','cancel','complete','finish','agree'].includes(x)&&!ask())return
+  const mate=j.farmMate&&job(j.farmMate)
+  const pair=mate&&['accept','decline','cancel','agree'].includes(x)&&GS.beforeStart(j)&&GS.beforeStart(mate)
+  return updateJob(x,pair?{mate:mate.id,mateRev:mate.rev,total:j.total+mate.total}:{total:j.total})
+ }
  case 'reschedule':return openService(j.service,j.qty,j.id)
  case 'again':if(!active)return navigate('location');return openService(j.service,j.qty)
  case 'rate':return updateJob('rate',{stars:+x})

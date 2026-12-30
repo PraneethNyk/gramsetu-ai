@@ -111,12 +111,15 @@ async function main(){
    // A cold server must not offer another Google login during restoration.
    let release
    const paused=new Promise(ok=>release=ok)
-   await page.route('**/api/sync',async route=>{await paused;await route.continue()},{times:1})
+   // A final background sync from the old document can race the reload.
+   // Keep the gate up for every sync until the loading screen is observed.
+   const pauseSync=async route=>{await paused;await route.continue()}
+   await page.route('**/api/sync',pauseSync)
    try{
     await page.reload()
     await page.locator('.loginLoading[aria-busy=true]').waitFor()
     assert.equal(await page.locator('[data-act=signIn],#googleBtn,#accountEmail,#accountPhone').count(),0)
-   }finally{release()}
+   }finally{release();await page.unroute('**/api/sync',pauseSync)}
    await page.waitForFunction(()=>me?.signedIn&&callReady&&!isAuth()&&!netBusy)
    assert.equal(await page.locator('.authSheet').count(),0)
    console.log('PASS delayed session restoration without duplicate sign-in',role)

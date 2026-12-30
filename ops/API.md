@@ -68,6 +68,12 @@ Use a future slot in the current eight-day IST window. Send date, hour and qty t
 
 Replace IDs, date and amounts from the live view. The booking calendar is today through seven days ahead in IST, with starts at 07, 09, 11, 14 and 16. The amount is integer rupees for the full line. A provider ID identifies the selected listing. The server checks price, overlap, stock, permitted service, opt-in area, service duration and consent when ordering for another person. The server rejects stale requests. Fertilizer and tractor transport use a single atomic cart with pickup before transport and stock restored on cancellation.
 
+### Tractor and crew at one site
+
+A direct request can send `together: true` on `order` for exactly one tractor line and one farm-worker line with the same start, provider account and shared order date and address. Verify the listing owners from the current view. Different accounts use normal independent lines. Both services must be approved, active, available for their full durations and priced correctly. Only the two new lines can share the calendar. A reservation from any other order still blocks either line.
+
+Each returned job has a reciprocal `farmMate` job ID. Send `mate` and `mateRev` from the other job alongside `id` and `rev` on joint `accept`, `agree`, `cancel` and `decline`. A provider accepts both or declines both. With `consult: true`, accepting quotes both and the customer agrees using the sum of both line totals. Before either starts, cancellation releases both. Changing one half of a joint request is disabled. After work starts, track progress and payment for each service independently.
+
 | Actor | Commands and transitions |
 | --- | --- |
 | Provider | accept confirms a direct request or quotes an enquiry. counter changes price or time. decline permits a rematch where supported. go, start and finish record progress |

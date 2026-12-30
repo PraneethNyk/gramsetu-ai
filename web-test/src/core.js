@@ -118,12 +118,36 @@ function requestable(svc,date,h,qty){
  return !!s&&Number.isInteger(qty)&&qty>=1&&qty<=s.max&&times.includes(h)&&h+duration(s,qty)<=20&&
   getDays().includes(date)&&slotTime(date,h)>Date.now()
 }
-function eligible(d,l,area,svc,date,h,qty,ignore,owner){
+function eligible(d,l,area,svc,date,h,qty,ignore,owner,mateId){
  if(!l||l.stock!=null&&l.stock<qty&&!ignore||l.owner===owner||!l.active||l.status!=='approved'||!l.slots.includes(h)||l.service!==svc||
   !enabled(d,area,svc)||!enabled(d,l.base,svc)||!l.areas.includes(area)||!allowed(d,l).includes(area))return false
  const until=h+duration(item(svc),qty)
  if(until>20||slotTime(date,h)<=Date.now()||(l.off||[]).includes(date))return false
- return !(d.blocks||d.jobs).some(j=>j.id!==ignore&&j.worker===l.owner&&blocking(j)&&j.date===date&&j.hour<until&&j.end>h)
+ return !(d.blocks||d.jobs).some(j=>j.id!==ignore&&(!mateId||j.id!==mateId)&&j.worker===l.owner&&blocking(j)&&j.date===date&&j.hour<until&&j.end>h)
+}
+// One provider can offer a tractor with a crew at the same site and start.
+// This is a single decision. Never infer extra capacity from listing names.
+function farmPair(d,lines){
+ if(lines.length!==2)return false
+ const [a,b]=lines
+ if(!a||!b||a.bundle||b.bundle||a.hour!==b.hour||
+    !((a.service==='tractor'&&b.service==='workers')||(a.service==='workers'&&b.service==='tractor')))return false
+ const x=by(d.listings,a.provider),y=by(d.listings,b.provider)
+ return !!x?.owner&&x.owner===y?.owner&&x.service===a.service&&y.service===b.service
+}
+const beforeStart=j=>['enquiry','quoted','requested','confirmed','travelling'].includes(j.state)
+function cartIssue(d,lines,area,date,owner){
+ const together=farmPair(d,lines)
+ for(const [i,x] of lines.entries()){
+  const l=by(d.listings,x.provider)
+  if(!requestable(x.service,date,x.hour,x.qty)||!eligible(d,l,area,x.service,date,x.hour,x.qty,null,owner))return {i,reason:'slot'}
+  if(l.price*x.qty!==x.total)return {i,reason:'price'}
+  if(together)continue
+  for(let k=0;k<i;k++){
+   const y=lines[k]
+   if(l.owner===by(d.listings,y.provider).owner&&y.hour<x.hour+duration(item(x.service),x.qty)&&x.hour<y.hour+duration(item(y.service),y.qty))return {i,k,reason:'overlap'}
+  }
+ }
 }
 function options(d,a,s,date,h,q,ignore,owner){
  return d.listings.filter(l=>eligible(d,l,a,s,date,h,q,ignore,owner)).sort((x,y)=>x.price-y.price||Number(y.base===a)-Number(x.base===a))
@@ -215,6 +239,8 @@ function main(d,u,c){
   let a=c.address;need(a&&!a.phone,'private')
   need([a.name,a.landmark,c.note].every(safeText),'private')
   const paired=c.lines.some(k=>k.bundle)
+  const together=c.together===true
+  if(together)need(farmPair(d,c.lines),'busy')
   if(paired){
    const [goods,truck]=c.lines,shop=by(ls,goods.provider),driver=truck&&by(ls,truck.provider)
    need(c.lines.length===2&&shop&&driver&&item(goods.service)?.group==='shop'&&truck.service==='haul'&&truck.bundle&&!goods.bundle&&truck.hour>goods.hour&&truck.qty===Math.ceil(goods.qty/10)&&driver.areas.includes(shop.base)&&allowed(d,driver).includes(shop.base),'load')
@@ -226,7 +252,8 @@ function main(d,u,c){
   for(const line of c.lines){
    const l=by(ls,line.provider),s=item(line.service);need(s&&l)
    const q=int(line.qty,1,s.max),h=line.hour;need(times.includes(h))
-   need(eligible(d,l,c.area,s.id,c.date,h,q,null,uid),'busy')
+   // Only the sibling created in this transaction may share the reservation.
+   need(eligible(d,l,c.area,s.id,c.date,h,q,null,uid,together&&results[0]),'busy')
    need(line.total===q*l.price,'price')
    const j={id:'G'+(++d.seq),cart,customer:uid,worker:l.owner,provider:l.id,name:l.name,service:s.id,qty:q,hour:h,end:h+duration(s,q),date:c.date,area:c.area,address,total:q*l.price,log:[],previous:[],method:c.method==='cash'?'cash':'platform',note:str(c.note||'',0,120),created:now}
    j.scope=str(line.scope||'',0,240);need(safeText(j.scope),'private')
@@ -235,12 +262,28 @@ function main(d,u,c){
    if(paired&&s.id==='haul')j.pickupBase=by(ls,c.lines[0].provider).base
    stamp(j,c.consult?'enquiry':'requested');d.jobs.unshift(j);results.push(j.id)
   }
+  if(together){
+   const [a,b]=results.map(id=>by(d.jobs,id))
+   a.farmMate=b.id;b.farmMate=a.id
+  }
   return results
  }
  const j=by(d.jobs,c.id);need(j&&j.rev===c.rev,'stale')
  const owner=j.customer===uid,worker=j.worker===uid,prev=j.state,l=by(ls,j.provider)
  const check=(who,states)=>{need(who,'forbidden');need(states.includes(prev),'state')}
- const recheck=()=>{need(eligible(d,l,j.area,j.service,j.date,j.hour,j.qty,j.id,j.customer)&&j.date>=day(0)&& (now<slotTime(j.date,j.hour)),'busy')}
+ const mate=j.farmMate&&by(d.jobs,j.farmMate)
+ if(j.farmMate)need(mate&&mate.farmMate===j.id&&mate.cart===j.cart&&mate.worker===j.worker&&mate.customer===j.customer,'stale')
+ const joint=mate&&beforeStart(j)&&beforeStart(mate)
+ const recheck=()=>{
+  for(const x of mate?[j,mate]:[j])need(eligible(d,by(ls,x.provider),x.area,x.service,x.date,x.hour,x.qty,x.id,x.customer,x.farmMate)&&x.date>=day(0)&&now<slotTime(x.date,x.hour),'busy')
+ }
+ function decide(state){
+  if(mate){
+   need(joint&&mate.state===prev&&c.mate===mate.id&&c.mateRev===mate.rev,'stale')
+   stamp(mate,state)
+  }
+  stamp(j,state)
+ }
  const change=(provider,h,date,total)=>{
   const n=by(ls,provider);need(n&&times.includes(h)&&getDays().includes(date)&&eligible(d,n,j.area,j.service,date,h,j.qty,j.id,j.customer),'busy')
   need(total===n.price*j.qty,'price')
@@ -249,7 +292,8 @@ function main(d,u,c){
  }
  const twin=j.bundle&&d.jobs.find(x=>x.id!==j.id&&x.cart===j.cart)
  function cancelAll(){
-  const pair=twin?[j,twin]:[j]
+  if(joint||c.mate)need(joint&&c.mate===mate.id&&c.mateRev===mate.rev,'stale')
+  const pair=twin?[j,twin]:joint?[j,mate]:[j]
   need(pair.every(x=>['enquiry','quoted','requested','confirmed','changed','rematch','travelling'].includes(x.state)),'state')
   for(const x of pair){if(item(x.service).group==='shop')by(ls,x.provider).stock+=x.qty;stamp(x,'cancelled')}
  }
@@ -258,15 +302,15 @@ function main(d,u,c){
   check(worker||owner,['enquiry','quoted','requested','changed','confirmed','travelling','working','review'])
   need(safeText(c.text)&&l.status==='approved','private');need(j.messages.length<60,'limit')
   j.messages.push({from:worker?'provider':'customer',text:str(c.text,1,280),at:now});j.rev++;break
- case 'accept':check(worker,['requested','enquiry']);recheck();stamp(j,prev==='enquiry'?'quoted':'confirmed');break
- case 'decline':check(worker,['enquiry','quoted','requested','confirmed','travelling','changed']);if(twin||l.stock!=null){cancelAll();break}j.excluded=[...(j.excluded||[]),l.id];stamp(j,'rematch');break
- case 'replace':check(owner,['enquiry','quoted','rematch','confirmed','requested','changed']);need(!twin&&l.stock==null,'load');j.messages=[];j.terms='';need(!(j.excluded||[]).includes(c.provider));change(c.provider,c.hour,c.date,c.total);stamp(j,'requested');break
- case 'counter':check(worker,['requested','enquiry']);recheck();j.terms=str(c.terms||'',0,160);need(safeText(j.terms),'private')
+ case 'accept':check(worker,['requested','enquiry']);recheck();decide(prev==='enquiry'?'quoted':'confirmed');break
+ case 'decline':check(worker,['enquiry','quoted','requested','confirmed','travelling','changed']);if(twin||mate||l.stock!=null){cancelAll();break}j.excluded=[...(j.excluded||[]),l.id];stamp(j,'rematch');break
+ case 'replace':check(owner,['enquiry','quoted','rematch','confirmed','requested','changed']);need(!twin&&!mate&&l.stock==null,'load');j.messages=[];j.terms='';need(!(j.excluded||[]).includes(c.provider));change(c.provider,c.hour,c.date,c.total);stamp(j,'requested');break
+ case 'counter':check(worker,['requested','enquiry']);need(!mate,'state');recheck();j.terms=str(c.terms||'',0,160);need(safeText(j.terms),'private')
    if(twin)need(j.service==='haul'?c.hour>twin.hour:c.hour<twin.hour,'load')
    need(times.includes(c.hour)&&eligible(d,l,j.area,j.service,j.date,c.hour,j.qty,j.id,j.customer),'busy')
    j.previous.unshift({name:j.name,total:j.total,date:j.date,hour:j.hour})
    j.total=int(c.total,1,50000*j.qty);j.hour=c.hour;j.end=c.hour+duration(item(j.service),j.qty);stamp(j,'changed');break
- case 'agree':check(owner,['changed','quoted']);recheck();need(c.total===j.total,'price');stamp(j,'confirmed');break
+ case 'agree':check(owner,['changed','quoted']);recheck();need(c.total===j.total+(mate?mate.total:0),'price');decide('confirmed');break
  case 'cancel':need(owner,'forbidden');cancelAll();break
  case 'go':check(worker,['confirmed']);if(twin&&j.service==='haul')need(['review','due','sent','funded','paid'].includes(twin.state),'load');if(twin&&j.service!=='haul')need(twin.state==='confirmed','load');need(l.status==='approved');stamp(j,'travelling');break
  case 'start':check(worker,['travelling']);need(l.status==='approved');need(now>=slotTime(j.date,j.hour)-1800000,'early');stamp(j,'working');break
@@ -300,7 +344,7 @@ function view(d,u,delta=false){
  const blocks=(d.blocks||d.jobs).filter(blocking).filter(j=>!staff||j.worker===uid).map(({worker,date,hour,end,state,id,held})=>({worker,date,hour,end,state:state==='hold'?held:state,id}))
  return {rev:d.rev,jobs,places:delta?[]:d.places.filter(p=>!p.requested||admin||p.creator===uid||p.requesters?.includes(uid)).map(p=>{let x={...p};delete x.creator;delete x.requesters;if(!u.signedIn||p.ashaUntil<Date.now()){x.asha='';x.ashaPhone=''}return x}),listings,blocks,events:admin?d.events.slice(-50):[]}
 }
-return {mobileNumber,fallback,blocking,execute:main,resolve,norm,names,digits,point,distance,nearby,catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,requestable,options,apply,view,phoneRE,activeContact}
+return {mobileNumber,fallback,blocking,execute:main,resolve,norm,names,digits,point,distance,nearby,catalogue,item,by,units,times,day,getDays,money,initial,allowed,enabled,eligible,requestable,options,apply,view,phoneRE,activeContact,farmPair,cartIssue,beforeStart}
 })()
 if(typeof module!=='undefined')module.exports=GS
 

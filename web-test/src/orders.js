@@ -48,13 +48,95 @@ function addLine(z){
  z.scope=workText();cart.push(z);if(extra)cart.push(extra)
  scopeData={};delivery='';speech='';navigate('cart')
 }
+const farmTitle='Tractor and crew together|ట్రాక్టర్, కూలీలు కలిపి|ट्रैक्टर और मज़दूर साथ में'
+const sharedHours='One provider handles both services and their hours overlap.|రెండు సేవలకూ ఒకే సేవాదారు. పని సమయాలు కలుస్తున్నాయి.|दोनों सेवाओं के लिए एक ही प्रदाता है और समय टकरा रहा है।'
+function farmInfo(){
+ return box('<strong>'+t(farmTitle)+'</strong>'+hint(t('One provider must confirm both services for the same start time. Pay for each after completion.|ఒకే సమయానికి రెండు సేవలనూ ఒకే సేవాదారు నిర్ధారించాలి. ప్రతి పని పూర్తయ్యాక చెల్లించండి.|एक ही प्रदाता दोनों सेवाएँ एक समय पर देने की पुष्टि करेगा। हर काम पूरा होने पर उसका भुगतान करें।')),'ok farmInfo')
+}
+const availability=(lines=cart,when=date)=>GS.cartIssue(d,lines,active?.area,when,me.id)
+const previewLine=(l,at)=>[...cart,{service,qty,hour:at,provider:l.id,total:l.price*qty}]
+function selectionInfo(l){
+ if(!cart.length)return ''
+ const lines=previewLine(l,hour)
+ if(GS.farmPair(d,lines))return farmInfo()
+ return availability(lines)?.reason==='overlap'?box(t(sharedHours)+' '+t('Choose another time or adjust your cart.|వేరే సమయాన్ని ఎంచుకోండి లేదా కార్ట్ మార్చండి.|दूसरा समय चुनें या कार्ट बदलें।'),'notice'):''
+}
+// Only offer replacements which pass the full cart check. Recompute on tap.
+function cartChoices({i,k,reason}){
+ const choices=[]
+ const add=(key,label,lines,when=date)=>{
+  if(!availability(lines,when))choices.push({key,label,lines,when})
+ }
+ if(reason==='price'){
+  const total=listing(cart[i].provider).price*cart[i].qty
+  return [{key:'price-'+i+'-'+total,label:t('Use new price|కొత్త ధర వాడండి|नया दाम चुनें')+' · '+money(total),
+   lines:cart.map((l,n)=>n===i?{...l,total}:l),when:date}]
+ }
+ const together=GS.farmPair(d,cart)
+ if(!cart.some(x=>x.bundle)){
+  for(const at of GS.times){
+   for(const index of k==null?[i]:[i,k]){
+    if(at===cart[index].hour)continue
+    const lines=cart.map((l,n)=>together||n===index?{...l,hour:at}:l)
+    const label=GS.farmPair(d,lines)?t(farmTitle):sname(cart[index].service)
+    add('time-'+index+'-'+at,label+' · '+time(at)+' IST',lines)
+   }
+  }
+ }
+ for(const when of GS.getDays()){
+  if(choices.length>=4)break
+  if(when!==date)add('day-'+when,t('Move all to |అన్నీ మార్చండి · |सभी की तारीख बदलें · ')+fmt(when),cart,when)
+ }
+ return choices.slice(0,4)
+}
+function cartWarning(issue){
+ const {i,k,reason}=issue,l=cart[i]
+ const description=reason==='overlap'?t(sharedHours):reason==='price'?t('This price changed.|ధర మారింది.|दाम बदल गया।'):
+  t('This slot is no longer available.|ఈ సమయం ఇప్పుడు అందుబాటులో లేదు.|यह समय अब उपलब्ध नहीं है।')
+ const choices=cartChoices(issue)
+ return '<section id="cartWarning" class="notice stack" role="alert"><strong>'+description+'</strong>'+
+  (k==null?'':sname(cart[k].service)+' + ')+sname(l.service)+' · '+time(l.hour)+' IST'+
+  (choices.length?choices.map(o=>btn('adjustCart',o.label,'full',o.key)).join(''):hint(t('Remove this service and choose another provider or day.|ఈ సేవను తొలగించి వేరే సేవాదారుని లేదా తేదీని ఎంచుకోండి.|यह सेवा हटाकर दूसरा प्रदाता या दिन चुनें।')))+
+  (screen==='review'?go('cart',T('cart'),'full'):'')+'</section>'
+}
+function adjustCart(key){
+ const issue=availability(),choice=issue&&cartChoices(issue).find(o=>o.key===key)
+ if(choice){cart=choice.lines;date=choice.when}
+ render()
+}
+async function placeOrder(mode){
+ const together=GS.farmPair(d,cart)
+ if(availability()||together!==(mode==='together'))return render()
+ let ids
+ try{
+  ids=await change({op:'order',consult,together,area:active.area,date,lines:cart,address:{...book,landmark:active.landmark,point:active.point},note:book.note,method:book.method})
+ }catch(err){
+  if(!['busy','price','stale'].includes(err.message))throw err
+  pendingMove=null
+  await api('sync')
+  render()
+  if($('cartWarning'))return $('cartWarning').scrollIntoView({block:'center'})
+  return toast(t('Availability changed. Check the details and try again.|లభ్యత మారింది. వివరాలు చూసి మళ్లీ ప్రయత్నించండి.|उपलब्धता बदल गई। विवरण देखकर फिर कोशिश करें।'))
+ }
+ current=ids[0];resetBasket();return navigate(ids.length===1||together?'job':'jobs')
+}
+function farmLink(j,mate){
+ const pending=['requested','enquiry','quoted'].includes(j.state)
+ return box(h(t(farmTitle))+btn('job',summary(mate),'full',mate.id)+
+  (mate.scope?hint(e(mate.scope)):'')+
+  line('<b>'+t('Total for both|రెండింటి మొత్తం|दोनों की कुल राशि')+'</b>','<strong>'+money(j.total+mate.total)+'</strong>')+
+  (pending&&provider?hint(t('Accept only if a tractor operator and a separate crew are both available.|ట్రాక్టర్ డ్రైవర్, వేరే కూలీలు అందుబాటులో ఉంటేనే అంగీకరించండి.|ट्रैक्टर चालक और अलग मज़दूर दोनों उपलब्ध हों तभी स्वीकारें।')):'')+
+  (GS.beforeStart(j)&&GS.beforeStart(mate)?hint(t('Cancelling before work starts cancels both services.|పని మొదలయ్యే ముందు రద్దు చేస్తే రెండు సేవలూ రద్దవుతాయి.|काम शुरू होने से पहले रद्द करने पर दोनों सेवाएँ रद्द होंगी।')):''),'box farmLink')
+}
 function reviewUI(){
- const send=t('Request booking|బుకింగ్ కోరండి|बुकिंग अनुरोध'),ask=t('Ask about conditions first|ముందు పని షరతులు అడగండి|पहले शर्तें पूछें')
- return title(t('Review the work|పని వివరాలు చూడండి|काम की समीक्षा'))+
- box(line('<b>'+e(book.name)+'</b>',fmt(date))+e(active.landmark)+hint(e(t(active.name))+' · '+active.pin)+hint(e(book.note))+cart.map(l=>summary(l)+hint(e(l.scope))).join('')+line(T('price'),'<span class="num">'+money(cartTotal())+'</span>')+hint(T('payment')))+
- box(select('consult',t('What should we send?|ఏది పంపాలి?|क्या भेजें?'),[['ask',ask],['book',send]],consult?'ask':'book')+
+ const issue=availability(),together=GS.farmPair(d,cart)
+ const send=t(together?'Request both together|రెండూ కలిపి కోరండి|दोनों का अनुरोध करें':'Request booking|బుకింగ్ కోరండి|बुकिंग अनुरोध'),ask=t('Ask about conditions first|ముందు పని షరతులు అడగండి|पहले शर्तें पूछें')
+ const review=title(t('Review the work|పని వివరాలు చూడండి|काम की समीक्षा'))+
+ box(line('<b>'+e(book.name)+'</b>',fmt(date))+e(active.landmark)+hint(e(t(active.name))+' · '+active.pin)+hint(e(book.note))+cart.map(l=>summary(l)+hint(e(l.scope))).join('')+line(T('price'),'<span class="num">'+money(cartTotal())+'</span>')+hint(T('payment')))
+ if(issue)return review+cartWarning(issue)
+ return review+(together?farmInfo():'')+box(select('consult',t('What should we send?|ఏది పంపాలి?|क्या भेजें?'),[['ask',ask],['book',send]],consult?'ask':'book')+
  hint(t('Ask first to call or message before confirming. A direct request is booked on provider acceptance.|ముందు మాట్లాడవచ్చు. నేరుగా కోరితే సేవాదారు ఒప్పుకున్నాక ఖరారు.|पहले बात कर सकते हैं। सीधे अनुरोध पर प्रदाता की स्वीकृति से बुकिंग होगी।'))+
- (me.signedIn?btn('order',(consult?ask:send)+' · '+money(cartTotal()),'primary full'):btn('loginBooking',t('Sign in to book|బుకింగ్ కోసం లాగిన్|बुकिंग के लिए साइन इन करें'),'primary full')))
+ (me.signedIn?btn('order',(consult?ask:send)+' · '+money(cartTotal()),'primary full',together?'together':''):btn('loginBooking',t('Sign in to book|బుకింగ్ కోసం లాగిన్|बुकिंग के लिए साइन इन करें'),'primary full')))
 }
 function threadUI(j){
  const twin=j.bundle&&d.jobs.find(x=>x.cart===j.cart&&x.id!==j.id)
