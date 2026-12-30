@@ -1,6 +1,6 @@
 # GramSetu AI 6 · Field guide
 
-**29 December 2026** · English, తెలుగు and हिन्दी · Android 8+ or a recent mobile browser
+**30 December 2026** · English, తెలుగు and हिन्दी · Android 8+ or a recent mobile browser
 
 | Role | Open in browser | Android 8+ |
 | --- | --- | --- |
@@ -11,6 +11,8 @@
 [All three APKs, source, checks and operating guide](https://raw.githubusercontent.com/PraneethNyk/gramsetu-ai/main/three%20APKs/GramSetu-Full-Pilot.zip) · [Checksums](https://github.com/PraneethNyk/gramsetu-ai/blob/main/three%20APKs/SHA256SUMS.txt)
 
 [Three-role local setup and operations](https://github.com/PraneethNyk/gramsetu-ai/blob/main/ops/OPERATIONS.md) · [API](https://github.com/PraneethNyk/gramsetu-ai/blob/main/ops/API.md) · [Verification](https://github.com/PraneethNyk/gramsetu-ai/blob/main/ops/VERIFICATION.md) · [Village launch](https://github.com/PraneethNyk/gramsetu-ai/blob/main/ops/FIELD.md)
+
+[APK test clips and results](https://github.com/PraneethNyk/gramsetu-ai/tree/main/three%20APKs/Test-Clips) · The existing 5.0 launchers open the current web interface. Reopen the app or refresh a tab that was already open.
 
 In a downloaded ZIP, open the guides in the **ops** folder. Android launchers use the same role sites as the links above.
 
@@ -38,7 +40,12 @@ The three sites share the same accounts and marketplace database. Customer and P
 2. Choose a service, quantity, scope and available start time. For House help, include the floors and tasks. For compost, choose collection or an available tractor trip after shop pickup. Both portions must be available. They appear as separate work items.
 3. Review the total and address. If booking for another person, confirm their consent. Sign in or create an account to submit. You can review terms before agreeing. The booking service rechecks stock, time, price and coverage. If price or availability changed, select a valid option again.
 4. Provider opens **Requests** or the new-work panel under **My services**, reviews the job and accepts, proposes terms or declines. An enquiry becomes a quote, which Customer confirms. Use private messages for scope. Audio uses browser microphones and WebRTC. Both parties must be online. Phone numbers stay out of ordinary order messages.
-5. Provider records departure, starts near the scheduled time and marks completion. Customer inspects the work and confirms or raises an issue. Admin can review a dispute. Pay the provider directly after completion. Customer records payment and Provider acknowledges cash to generate a receipt. The customer can then rate the job.
+5. For a confirmed service, open **Who will come? → Send a team member**. Enter a consenting worker's first name and ask for approval. The customer can approve that worker or ask for someone else. The provider can also choose **I will do this work**. Each service keeps its own assignment and the provider remains responsible. Team members never need the provider's password.
+6. The provider records departure, start and finish. Both people can see time spent from start to finish, excluding the wait for approval. The customer inspects the work. If something is wrong, use **Report a problem** instead of giving a code.
+7. If satisfied, check **I checked this work and accept it** and tap **Show completion code**. Show the six digits to the provider for this service only. The provider enters them and taps **Verify completion**. The code expires after ten minutes or five incorrect attempts. The customer can withdraw it and request a new one. Never give anyone a banking or sign-in OTP.
+8. Pay the provider separately. The customer records payment, and the provider acknowledges cash to generate a receipt. The customer can then rate the job.
+
+**Sound and readability.** Open the account settings to enlarge text or change the ringtone. On the customer and provider screens, tap **Turn on and test sound** once after opening the app. Tap **Private audio call** on the booking to call. The recipient can silence a ring, answer or decline. Keep both apps open and allow microphone access to speak. A closed or suspended browser cannot reliably ring. Use a private message if networks prevent a direct audio connection.
 
 **Tractor and crew together.** Add Tractor ploughing and Farm workers for the same time, date and address. When one provider manages both listings, choose **Request both together** for a direct request or ask about conditions first. The provider must have a separate crew and tractor operator to accept both. Until either service starts, cancellation applies to both. To change the time, cancel and request both again. Each completed service has its own receipt. If a slot changes during checkout, review the alternatives before sending. The app keeps your work instructions.
 
@@ -46,7 +53,9 @@ The three sites share the same accounts and marketplace database. Customer and P
 
 ### 4. Connect Google and Sarvam
 
-**30 December verification** · The [initial 12 live Sarvam calls](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52573529022) all returned HTTP 200. Ten passed the content checks, including the Telugu speech round trip. A Hindi duration and a provider draft needed corrections. The [two targeted retests](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52684398982) verified the duration and the ₹480 draft and exposed a wrong relative day. The [last live check](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52684573852) returned the intended plumber, 31 December, 11:00 IST and two hours. These were 15 calls across successive versions with synthetic data. No order was placed through Sarvam.
+**Latest Sarvam check** · [15 synthetic requests](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52719804479) returned HTTP 200. One plan invented a date. The adapter now leaves missing dates empty, and the [targeted 16th request](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52720200805) passed.
+
+**Earlier verification** · The [initial 12 live Sarvam calls](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52573529022) all returned HTTP 200. Ten passed the content checks, including the Telugu speech round trip. A Hindi duration and a provider draft needed corrections. The [two targeted retests](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52684398982) verified the duration and the ₹480 draft and exposed a wrong relative day. The [last live check](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52684573852) returned the intended plumber, 31 December, 11:00 IST and two hours. These were 15 calls across successive versions with synthetic data. No order was placed through Sarvam.
 
 The [mobile Selenium run](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52684573530) tested the old Provider link, the Android entry URL, role isolation, first and returning sessions, an actual password login with a disposable account, a draft and one confirmed Wanaparthy booking. This run used isolated PostgreSQL, a locally signed Google identity and simulated AI responses. [Hosted checks](https://github.com/PraneethNyk/gramsetu-ai/actions/workflows/role-live.yml) stop at the real Google account screen without entering personal credentials.
 
