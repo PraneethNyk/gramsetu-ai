@@ -20,7 +20,7 @@ jobs:
           node-version: 24
       - name: Verify served pages, CORS, shared guest view and staff session gates
         run: node web-test/published.cjs
-      - name: Check hosted practice and recovery pages in mobile Chrome without signing in
+      - name: Check hosted practice, farm checkout and sign-in pages in mobile Chrome
         run: |
           python3 -m venv "$RUNNER_TEMP/live-browser"
           source "$RUNNER_TEMP/live-browser/bin/activate"
@@ -50,6 +50,55 @@ jobs:
                       browser.find_element(By.ID,'demoNext').click()
               assert browser.execute_script("return performance.getEntriesByType('resource').every(r=>!r.name.includes('/api/'))")
               print('PASS hosted practice quote, confirmation and cancellation with no marketplace calls')
+              # Guest-only preflight on real public inventory. Stop before sign-in.
+              browser.get(customer)
+              def visible(selector):
+                  return wait.until(EC.visibility_of_element_located((By.CSS_SELECTOR, selector)))
+              def tap(selector):
+                  item=visible(selector)
+                  browser.execute_script("arguments[0].scrollIntoView({block:'center',behavior:'instant'})", item)
+                  item.click()
+              tap('[data-act=pickArea][data-arg=wana]')
+              visible('#landmark').send_keys('Sample gate')
+              tap('form[data-submit=address] button.primary')
+              wait.until(lambda b: b.execute_script("return scopeLoaded==='wana' && !me.signedIn && !netBusy"))
+              # Look for a currently offered combination without relying on names,
+              # prices, or any particular date. Never log provider identifiers.
+              offer=browser.execute_script("""
+                  for (const day of GS.getDays().slice(1)) {
+                      const slots=service=>GS.options(d,'wana',service,day,7,1,null,me.id)
+                      const crews=slots('workers')
+                      for (const tractor of slots('tractor')) {
+                          const crew=crews.find(c=>c.owner===tractor.owner)
+                          if (crew) return [day,tractor.id,crew.id,GS.money(tractor.price+crew.price)]
+                      }
+                  }
+                  return null
+              """)
+              if offer:
+                  day,tractor,crew,total=offer
+                  for service,listing in [('tractor',tractor),('workers',crew)]:
+                      tap('[data-act=group][data-arg=farm]')
+                      tap(f'[data-act=service][data-arg="{service}"]')
+                      tap(f'[data-act=date][data-arg="{day}"]')
+                      tap('[data-act=hour][data-arg="7"]')
+                      tap(f'[data-act=provider][data-arg="{listing}"]')
+                      tap('[data-act=add]')
+                      if service=='tractor':
+                          tap('main [data-arg=home]')
+                  tap('[data-arg=checkout]')
+                  visible('#person').send_keys('Sample farmer')
+                  tap('form[data-submit=checkout] button.primary')
+                  visible('[data-act=loginBooking]')
+                  assert 'Tractor and crew together' in visible('.farmInfo').text
+                  assert 'Request both together' in visible('#consult').get_attribute('textContent')
+                  page=visible('main').text
+                  assert page.count('07:00')==2 and total in page
+                  assert not browser.find_elements(By.CSS_SELECTOR, '[data-act=order],#cartWarning')
+                  assert browser.execute_script("return document.documentElement.scrollWidth<=361 && performance.getEntriesByType('resource').every(r=>!r.name.includes('/api/action'))")
+                  print('PASS hosted guest Wanaparthy 07:00 tractor + crew review',total,'no order submitted')
+              else:
+                  print('SKIP hosted joint preview, no joint 07:00 slot currently on offer')
               browser.get('https://gramsetu-ai-admin-private.onrender.com/')
               reset = wait.until(EC.visibility_of_element_located((By.LINK_TEXT,'Forgot admin password?')))
               assert reset.get_attribute('href') == customer+'?recover=owner'
