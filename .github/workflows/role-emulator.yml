@@ -61,16 +61,34 @@ jobs:
                 if(!page)await wait(300)
               }
               assert(page,'The launcher did not open the expected role URL')
+              if(role==='Practice'){
+                // Use the isolated exercise in the already-launched Customer tab.
+                await page.goto(host+'?practice=wana',{waitUntil:'domcontentloaded'})
+                const states=['Choose a time','Practice quote ready','Practice booking confirmed','Practice booking cancelled']
+                for(const state of states){
+                  await page.locator('#demoState').filter({hasText:state}).waitFor({timeout:12000})
+                  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+                  assert((await page.locator('main').innerText()).includes('₹300'))
+                  await wait(1800)
+                  if(state===states.at(-1))break
+                  await page.locator('#demoNext').scrollIntoViewIfNeeded()
+                  await wait(700)
+                  await page.locator('#demoNext').click()
+                }
+                assert(await page.evaluate(()=>performance.getEntriesByType('resource').every(r=>!r.name.includes('/api/'))))
+                console.log('PASS Android practice booking in Wanaparthy, INR 300 quote, confirmation, cancellation, zero API calls')
+                return
+              }
               await page.locator('.roleBar').filter({hasText:role}).first().waitFor({timeout:20000})
               await page.locator('#status').filter({hasText:'Connected'}).waitFor({timeout:25000})
               if(role==='Customer')await page.locator('[data-act=pickArea][data-arg=wana]').first().waitFor()
               else await page.locator('main').filter({hasText:role+' sign-in'}).waitFor()
-              await wait(900)
+              await wait(3000)
               for(const [value,lang] of [['1','te'],['2','hi'],['0','en']]){
                 await page.locator('#lang').selectOption(value)
                 await page.locator('html[lang='+lang+']').waitFor({state:'attached',timeout:5000})
                 assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
-                await wait(1200)
+                await wait(2000)
               }
               assert(await page.evaluate(()=>!performance.getEntriesByType('resource').some(r=>['/api/action','/api/signin','/api/signal'].includes(new URL(r.name).pathname))))
               console.log('PASS Android '+role+' exact destination, connected UI and Telugu, Hindi, English at phone width')
@@ -106,6 +124,7 @@ jobs:
           adb shell am start -W -a android.intent.action.VIEW -d about:blank com.android.chrome
           sleep 3
           adb shell input keyevent 3
+          sleep 3
           adb forward tcp:9222 localabstract:chrome_devtools_remote
           curl -fsSL --retry 2 --max-time 95 https://gramsetu-ai-admin-private.onrender.com/healthz
           for role in Customer Provider Admin; do
@@ -127,7 +146,7 @@ jobs:
             adb install "$apk"
             adb shell pm path "$pkg" | grep '^package:'
             adb logcat -c
-            adb shell screenrecord --size 720x1280 --bit-rate 1600000 --time-limit 16 "/sdcard/$role.mp4" &
+            adb shell screenrecord --size 720x1280 --bit-rate 1600000 --time-limit 23 "/sdcard/$role.mp4" &
             recorder=$!
             sleep 1
             adb shell am start -W -n "$pkg/.FieldActivity" | grep 'Status: ok'
@@ -147,6 +166,15 @@ jobs:
             adb pull "$installed" "$RUNNER_TEMP/installed-$role.apk"
             cmp "$apk" "$RUNNER_TEMP/installed-$role.apk"
             grep -E 'START .*android.intent.action.VIEW' "$RUNNER_TEMP/app.log" | grep -F 'dat=https://gramsetu-ai-customer-pilot.onrender.com/' | grep -F 'cmp=com.android.chrome/'
+            if [ "$role" = Customer ]; then
+              adb shell screenrecord --size 720x1280 --bit-rate 1600000 --time-limit 19 /sdcard/Practice.mp4 &
+              recorder=$!
+              sleep 1
+              node "$RUNNER_TEMP/check-role.cjs" Practice
+              wait "$recorder"
+              adb pull /sdcard/Practice.mp4 "$out/Practice.mp4"
+              test "$(stat -c%s "$out/Practice.mp4")" -gt 10000
+            fi
             adb shell am force-stop "$pkg"
             adb shell input keyevent 3
             echo "PASS $role signature, install, launch, browser handoff and visible role"
