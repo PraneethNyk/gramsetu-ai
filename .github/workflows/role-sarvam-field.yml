@@ -7,14 +7,11 @@ on:
         type: boolean
         required: true
         default: false
-  push:
-    branches: [main]
-    paths: ['.github/workflows/role-sarvam-field.yml']
 permissions:
   contents: read
 jobs:
   field:
-    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && (inputs.allow_twelve || github.event.before == '0b79b97be412aaeea21f74d365f9ad54f54d5d8a1950097da6954fdc35b2009d')
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && inputs.allow_twelve
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
@@ -26,14 +23,13 @@ jobs:
         with:
           node-version: 24
       - name: Prepare audio conversion
-        if: inputs.allow_twelve
         run: |
           if ! command -v ffmpeg; then
             sudo apt-get update -qq
             sudo apt-get install -y ffmpeg
           fi
-      - name: Recheck the Hindi booking date, or run full opt-in suite
+      - name: Verify booking details, provider draft and Telugu speech
         env:
-          GS_LIVE_FIELD: ${{ inputs.allow_twelve && 'twelve' || 'hindi' }}
+          GS_LIVE_FIELD: twelve
           SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
         run: node ops/sarvam-field.cjs

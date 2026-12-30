@@ -78,7 +78,12 @@ jobs:
             sleep 2
             adb logcat -d > "$RUNNER_TEMP/app.log"
             if grep -E "FATAL EXCEPTION|Process: $pkg," "$RUNNER_TEMP/app.log"; then exit 1; fi
-            grep -E 'START .*android.intent.action.VIEW' "$RUNNER_TEMP/app.log" | grep -F "$url"
+            # Android 11 masks every path as /... in logcat. Check the exact
+            # path in the installed APK and the origin plus browser at runtime.
+            installed=$(adb shell pm path "$pkg" | tr -d '\r' | sed 's/^package://')
+            adb pull "$installed" "$RUNNER_TEMP/installed-$role.apk"
+            cmp "$apk" "$RUNNER_TEMP/installed-$role.apk"
+            grep -E 'START .*android.intent.action.VIEW' "$RUNNER_TEMP/app.log" | grep -F 'dat=https://gramsetu-ai-customer-pilot.onrender.com/' | grep -F 'cmp=com.android.chrome/'
             adb shell am force-stop "$pkg"
             adb shell input keyevent 3
             echo "PASS $role installation, launch and browser handoff"

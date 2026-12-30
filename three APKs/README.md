@@ -44,6 +44,10 @@ The three sites share the same accounts and marketplace database. Customer and P
 
 ### 4. Connect Google and Sarvam
 
+**30 December verification** · The [initial 12 live Sarvam calls](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52573529022) all returned HTTP 200. Ten passed the content checks, including the Telugu speech round trip. A Hindi duration and a provider draft needed corrections. The [two targeted retests](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52684398982) verified the duration and the ₹480 draft and exposed a wrong relative day. The [last live check](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52684573852) returned the intended plumber, 31 December, 11:00 IST and two hours. These were 15 calls across successive versions with synthetic data. No order was placed through Sarvam.
+
+The [mobile Selenium run](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52684573530) tested the old Provider link, the Android entry URL, role isolation, first and returning sessions, an actual password login with a disposable account, a draft and one confirmed Wanaparthy booking. This run used isolated PostgreSQL, a locally signed Google identity and simulated AI responses. [Hosted checks](https://github.com/PraneethNyk/gramsetu-ai/actions/workflows/role-live.yml) stop at the real Google account screen without entering personal credentials.
+
 The isolated release tests use simulated identities and model responses. A [separate live plan check](https://github.com/PraneethNyk/gramsetu-ai/actions/runs/52561850053) verified one synthetic Wanaparthy request using Sarvam 105B. It matched House help for two hours at 09:00 IST the next day. A production setup requires a valid client ID, approved origin and authorized API credits. Do not share passwords or keys in a message or public repository.
 
 **Google sign-in**
