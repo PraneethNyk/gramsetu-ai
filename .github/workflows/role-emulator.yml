@@ -11,7 +11,7 @@ permissions:
 jobs:
   phones:
     runs-on: ubuntu-latest
-    timeout-minutes: 13
+    timeout-minutes: 17
     steps:
       - name: Fetch published APKs and verify integrity
         run: |
@@ -19,9 +19,9 @@ jobs:
           git checkout --detach "$GITHUB_SHA"
           cd 'three APKs'
           sha256sum -c SHA256SUMS.txt
-      - name: Prepare an Android 11 test phone
+      - name: Prepare an Android 15 test phone
         run: |
-          img='system-images;android-30;google_apis;x86_64'
+          img='system-images;android-35;google_apis;x86_64'
           sdkbin=$(dirname "$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n1)")
           test -x "$sdkbin/sdkmanager"
           export PATH="$sdkbin:$ANDROID_HOME/platform-tools:$PATH"
@@ -37,12 +37,47 @@ jobs:
               cp "$ini" "$ANDROID_AVD_HOME/gramsetu.ini"
             else
               test -s "$ANDROID_AVD_HOME/gramsetu.avd/config.ini"
-              printf 'avd.ini.encoding=UTF-8\npath=%s/gramsetu.avd\ntarget=android-30\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/gramsetu.ini"
+              printf 'avd.ini.encoding=UTF-8\npath=%s/gramsetu.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/gramsetu.ini"
             fi
           fi
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx gramsetu
           if [ ! -w /dev/kvm ]; then sudo chown "$USER" /dev/kvm; fi
+      - name: Prepare signed-out role checks for the emulator
+        run: |
+          npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          cat > "$RUNNER_TEMP/check-role.cjs" <<'JS'
+          const {chromium}=require('playwright')
+          const assert=require('node:assert/strict')
+          const wait=ms=>new Promise(done=>setTimeout(done,ms))
+          async function test(role){
+            const browser=await chromium.connectOverCDP('http://127.0.0.1:9222')
+            try{
+              const host='https://gramsetu-ai-customer-pilot.onrender.com/'
+              const expected=role==='Admin'?'https://gramsetu-ai-admin-private.onrender.com/':host+(role==='Provider'?'provider.html':'')
+              let page
+              for(let tries=0; tries<35&&!page; tries++){
+                page=browser.contexts()[0].pages().find(p=>p.url()===expected)
+                if(!page)await wait(300)
+              }
+              assert(page,'The launcher did not open the expected role URL')
+              await page.locator('.roleBar').filter({hasText:role}).first().waitFor({timeout:20000})
+              await page.locator('#status').filter({hasText:'Connected'}).waitFor({timeout:25000})
+              if(role==='Customer')await page.locator('[data-act=pickArea][data-arg=wana]').first().waitFor()
+              else await page.locator('main').filter({hasText:role+' sign-in'}).waitFor()
+              await wait(900)
+              for(const [value,lang] of [['1','te'],['2','hi'],['0','en']]){
+                await page.locator('#lang').selectOption(value)
+                await page.locator('html[lang='+lang+']').waitFor({state:'attached',timeout:5000})
+                assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+                await wait(1200)
+              }
+              assert(await page.evaluate(()=>!performance.getEntriesByType('resource').some(r=>['/api/action','/api/signin','/api/signal'].includes(new URL(r.name).pathname))))
+              console.log('PASS Android '+role+' exact destination, connected UI and Telugu, Hindi, English at phone width')
+            }finally{await browser.close()}
+          }
+          test(process.argv[2]).catch(e=>{console.error(e.message.slice(0,320));process.exitCode=1})
+          JS
       - name: Install the three signed APKs and check first launch
         run: |
           adb start-server
@@ -59,6 +94,20 @@ jobs:
           adb shell input keyevent 82
           adb shell wm density 360
           adb shell wm size 1080x1920
+          buildtools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
+          out="$RUNNER_TEMP/clips"
+          mkdir -p "$out"
+          # Fresh, signed-out emulator. Start the browser once to avoid recording
+          # Chrome's own welcome screens and then return to the Android launcher.
+          adb shell pm path com.android.chrome | grep '^package:'
+          adb shell am set-debug-app --persistent com.android.chrome
+          adb shell "echo 'chrome --no-first-run --disable-fre --no-default-browser-check' > /data/local/tmp/chrome-command-line"
+          adb shell am force-stop com.android.chrome
+          adb shell am start -W -a android.intent.action.VIEW -d about:blank com.android.chrome
+          sleep 3
+          adb shell input keyevent 3
+          adb forward tcp:9222 localabstract:chrome_devtools_remote
+          curl -fsSL --retry 2 --max-time 95 https://gramsetu-ai-admin-private.onrender.com/healthz
           for role in Customer Provider Admin; do
             pkg="in.gramsetu.${role,,}live"
             apk="three APKs/GramSetu-$role.apk"
@@ -71,14 +120,28 @@ jobs:
               grep -Fq 'const ROLE="provider"' web-test/public/provider.html
               echo "PASS Provider APK points to the production sign-in bundle on the shared web origin"
             fi
+            "$buildtools/apksigner" verify "$apk"
+            "$buildtools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+            grep -F "name='$pkg'" "$RUNNER_TEMP/badging" | grep -F "versionName='5.0'"
+            curl -fsSL --retry 2 --max-time 85 "$url" > /dev/null
             adb install "$apk"
             adb shell pm path "$pkg" | grep '^package:'
             adb logcat -c
+            adb shell screenrecord --size 720x1280 --bit-rate 1600000 --time-limit 16 "/sdcard/$role.mp4" &
+            recorder=$!
+            sleep 1
             adb shell am start -W -n "$pkg/.FieldActivity" | grep 'Status: ok'
-            sleep 2
+            result=0
+            node "$RUNNER_TEMP/check-role.cjs" "$role" || result=$?
+            wait "$recorder"
+            adb pull "/sdcard/$role.mp4" "$out/$role.mp4"
+            test "$(stat -c%s "$out/$role.mp4")" -gt 10000
+            adb exec-out screencap -p > "$out/$role.png"
+            adb shell dumpsys window | grep -E 'mCurrentFocus=.*com.android.chrome/'
+            test "$result" = 0
             adb logcat -d > "$RUNNER_TEMP/app.log"
             if grep -E "FATAL EXCEPTION|Process: $pkg," "$RUNNER_TEMP/app.log"; then exit 1; fi
-            # Android 11 masks every path as /... in logcat. Check the exact
+            # Android masks every path as /... in logcat. Check the exact
             # path in the installed APK and the origin plus browser at runtime.
             installed=$(adb shell pm path "$pkg" | tr -d '\r' | sed 's/^package://')
             adb pull "$installed" "$RUNNER_TEMP/installed-$role.apk"
@@ -86,6 +149,14 @@ jobs:
             grep -E 'START .*android.intent.action.VIEW' "$RUNNER_TEMP/app.log" | grep -F 'dat=https://gramsetu-ai-customer-pilot.onrender.com/' | grep -F 'cmp=com.android.chrome/'
             adb shell am force-stop "$pkg"
             adb shell input keyevent 3
-            echo "PASS $role installation, launch and browser handoff"
+            echo "PASS $role signature, install, launch, browser handoff and visible role"
           done
           test "$(adb shell pm list packages | grep -c 'in.gramsetu.')" -eq 3
+      - name: Keep signed-out Android test clips
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gramsetu-android-recordings
+          path: ${{ runner.temp }}/clips/
+          retention-days: 10
+          if-no-files-found: warn
