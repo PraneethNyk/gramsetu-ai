@@ -38,6 +38,15 @@ async function verify([role,base]){
    if(!p||p.id!=='wana'||view.jobs.length||!Number.isInteger(view.catalog))return false
    const visible=view.listings.filter(l=>l.areas.includes(p.id)&&GS.allowed(view,l).includes(p.id)&&GS.enabled(view,p.id,l.service)&&GS.enabled(view,l.base,l.service)&&(l.stock==null||l.stock>0))
    console.log('PUBLIC Wanaparthy 509103 open',p.open,'visible in-stock listings',visible.length,'services',new Set(visible.map(l=>l.service)).size)
+   // Count public availability only. Never print account IDs, listing names or bookings.
+   const farm=visible.filter(l=>['tractor','workers'].includes(l.service))
+   const mornings=GS.getDays().slice(1).map(date=>{
+    const slots=service=>GS.options(view,p.id,service,date,7,1,null,'visitor')
+    const tractors=slots('tractor'),teams=slots('workers')
+    return {both:tractors.length>0&&teams.length>0,independent:tractors.some(a=>teams.some(b=>a.owner!==b.owner))}
+   })
+   console.log('PUBLIC Wanaparthy farm listings',farm.length,'calendars',new Set(farm.map(l=>l.owner)).size,
+    '07:00 mornings with both services',mornings.filter(x=>x.both).length,'on independent calendars',mornings.filter(x=>x.independent).length)
    return true
   },{method:'POST',headers,body:JSON.stringify({area:'wana'})})
  }
