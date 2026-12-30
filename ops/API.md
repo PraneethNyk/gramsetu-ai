@@ -2,7 +2,7 @@
 
 The browser calls the Admin HTTPS origin. Base URL [gramsetu-ai-admin-private.onrender.com](https://gramsetu-ai-admin-private.onrender.com/healthz). Administrative access requires a staff session. See [setup and recovery](OPERATIONS.md).
 
-Use POST JSON on the routes below unless marked GET. Every POST must have a recognized Customer, Provider or Admin Origin, `Content-Type: application/json` and `X-GramSetu: 5` for wire compatibility. The browser selects its own origin. Origin checking is independent of authorization. Customers and providers send `X-Session` in the header. Admin uses a Secure, HTTP-only, SameSite Strict cookie from the same origin. Never put credentials in query strings.
+Use POST JSON on the routes below unless marked GET. Every POST must have a recognized Customer, Provider or Admin Origin, `Content-Type: application/json` and `X-GramSetu: 5` for wire compatibility. The browser selects its own origin. Origin checking is independent of authorization. The public `/provider.html` page sends `X-GramSetu-Role: provider` on every request including the event stream. The server accepts this selector only from the Customer site. Any other value is refused. The original Provider origin continues to use its default role. Customers and providers send separate `X-Session` tokens and the server checks the account role. Admin uses a Secure, HTTP-only, SameSite Strict cookie from the same origin. Never put credentials in query strings.
 
 | Route | Access and request | Result |
 | --- | --- | --- |

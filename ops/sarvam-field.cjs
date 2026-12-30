@@ -18,12 +18,13 @@ const cases=[
 ]
 async function main(){
  const key=process.env.SARVAM_API_KEY
- if(!key||process.env.GS_LIVE_FIELD!=='twelve'){
+ const recheck=process.env.GS_LIVE_FIELD==='recheck'
+ if(!key||(!recheck&&process.env.GS_LIVE_FIELD!=='twelve')){
   console.error('Missing authorization or key. No requests sent.')
   process.exitCode=1
   return
  }
- const limit=12,ms=[],customer={id:'resident',signedIn:true,role:'customer'},provider={id:'worker',signedIn:true,role:'provider'}
+ const limit=recheck?2:12,ms=[],customer={id:'resident',signedIn:true,role:'customer'},provider={id:'worker',signedIn:true,role:'provider'}
  let calls=0,ok=0,passed=0,blocked=false,status
  const api=assistant({env:{SARVAM_ENABLED:'yes',SARVAM_API_KEY:key,SARVAM_DAILY_LIMIT:limit},request:async (url,opts)=>{
   if(calls>=limit||blocked||!['v2/chat/completions','text-to-speech','speech-to-text'].some(p=>url==='https://api.sarvam.ai/'+p))throw Error('blocked')
@@ -46,6 +47,7 @@ async function main(){
   console.log('FIELD',label,'HTTP',status,'ms',Date.now()-started,good?'PASS':'REVIEW',JSON.stringify(fields))
  }
  for(const [i,[lang,text,service,qty,hour]] of cases.entries()){
+  if(recheck&&i!==2)continue
   await sample('plan-'+lang+'-'+(i+1),async()=>{
    const date=i===6?null:GS.day(1)
    const expected=service?{service,qty,hour,date}:{service:null}
@@ -60,7 +62,7 @@ async function main(){
   return [Object.values(checked).every(Boolean),{...checked,draft:answer}]
  })
  let audio
- await sample('bulbul-v3-te',async()=>{
+ if(!recheck)await sample('bulbul-v3-te',async()=>{
   const r=await api.handle('speak',{text:'రేపు ఉదయం తొమ్మిది గంటలకు రెండు గంటల పాటు ఇంటి పని చేయడానికి సహాయం కావాలి.',lang:'te',consent:true},customer,{})
   const wav=execFileSync('ffmpeg',['-loglevel','error','-i','pipe:0','-ac','1','-ar','16000','-f','wav','pipe:1'],{input:Buffer.from(r.audio,'base64'),maxBuffer:1000000,stdio:['pipe','pipe','ignore']})
   audio=wav.toString('base64')

@@ -1,5 +1,16 @@
 'use strict'
 const endpoint='https://gramsetu-ai-admin-private.onrender.com'
+// Use the registered public origin for Google, with a separate role and session.
+const publicSite='https://gramsetu-ai-customer-pilot.onrender.com'
+const providerEntry=publicSite+'/provider.html'
+const sharedProvider=provider&&location.origin===publicSite
+const legacyProvider=provider&&location.origin==='https://gramsetu-ai-provider-private.onrender.com'
+function requestHeaders(){
+ const h={'Content-Type':'application/json','X-GramSetu':'5'}
+ if(sharedProvider)h['X-GramSetu-Role']='provider'
+ if(!admin&&!ownerRecovery&&session)h['X-Session']=session
+ return h
+}
 const peerOptions={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}}
 const stamp=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
 const sessionName='gs5.'+ROLE+'.session'
@@ -38,8 +49,7 @@ async function wire(op,body={},onChunk){
  if(practice)throw Error('disabled')
  const scope=currentArea()
  if(op==='sync'||op==='action')body={...body,area:scope}
- const h={'Content-Type':'application/json','X-GramSetu':'5'}
- if(!admin&&!ownerRecovery&&session)h['X-Session']=session
+ const h=requestHeaders()
  let response
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),['config','sync','signin'].includes(op)?65000:31000)
@@ -112,6 +122,7 @@ function loadGoogle(){
 }
 async function getLogin(){
  if(loadingAccount||admin||resetTicket||passwordSaved||profileTicket||finishingSession||!isAuth())return
+ if(legacyProvider)return location.replace(providerEntry+'?entry=web')
  loadingAccount=true
  try{
   const options=await wire('config',ownerRecovery?{recovery:true}:{})
@@ -221,9 +232,13 @@ function expireAccount(){
 }
 async function disconnect(){
  if(live)await hangup()
- await wire('logout');clearSarvamChoice();remember('');location.replace('/')
+ await wire('logout');clearSarvamChoice();remember('')
+ location.replace(provider&&(sharedProvider||legacyProvider)?providerEntry:'/')
 }
 async function boot(){
+ // Leave active sessions on the original site until sign-out or expiry.
+ // Never put a credential or session token in the redirect.
+ if(legacyProvider&&!session)return location.replace(providerEntry+'?entry=web')
  if(location.hash)history.replaceState(null,'',location.pathname+location.search)
  if(ownerRecovery){screen='signin';render();return getLogin()}
  if(customer){
@@ -309,8 +324,7 @@ async function updateStream(){
  liveStream?.abort();streamID=id;streamReady=false;wantUpdate=0
  if(!id)return
  const ctl=liveStream=new AbortController()
- const headers={'Content-Type':'application/json','X-GramSetu':'5'}
- if(!admin&&session)headers['X-Session']=session
+ const headers=requestHeaders()
  let retry=3500
  try{
   const res=await fetch(endpoint+'/api/events',{method:'POST',body:JSON.stringify({area:scope,rev:d.rev}),headers,credentials:admin?'same-origin':'omit',redirect:'error',cache:'no-store',signal:ctl.signal})

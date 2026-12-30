@@ -955,6 +955,17 @@ document.addEventListener('change',ev=>{
 
 'use strict'
 const endpoint='https://gramsetu-ai-admin-private.onrender.com'
+// Use the registered public origin for Google, with a separate role and session.
+const publicSite='https://gramsetu-ai-customer-pilot.onrender.com'
+const providerEntry=publicSite+'/provider.html'
+const sharedProvider=provider&&location.origin===publicSite
+const legacyProvider=provider&&location.origin==='https://gramsetu-ai-provider-private.onrender.com'
+function requestHeaders(){
+ const h={'Content-Type':'application/json','X-GramSetu':'5'}
+ if(sharedProvider)h['X-GramSetu-Role']='provider'
+ if(!admin&&!ownerRecovery&&session)h['X-Session']=session
+ return h
+}
 const peerOptions={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}}
 const stamp=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
 const sessionName='gs5.'+ROLE+'.session'
@@ -993,8 +1004,7 @@ async function wire(op,body={},onChunk){
  if(practice)throw Error('disabled')
  const scope=currentArea()
  if(op==='sync'||op==='action')body={...body,area:scope}
- const h={'Content-Type':'application/json','X-GramSetu':'5'}
- if(!admin&&!ownerRecovery&&session)h['X-Session']=session
+ const h=requestHeaders()
  let response
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),['config','sync','signin'].includes(op)?65000:31000)
@@ -1067,6 +1077,7 @@ function loadGoogle(){
 }
 async function getLogin(){
  if(loadingAccount||admin||resetTicket||passwordSaved||profileTicket||finishingSession||!isAuth())return
+ if(legacyProvider)return location.replace(providerEntry+'?entry=web')
  loadingAccount=true
  try{
   const options=await wire('config',ownerRecovery?{recovery:true}:{})
@@ -1176,9 +1187,13 @@ function expireAccount(){
 }
 async function disconnect(){
  if(live)await hangup()
- await wire('logout');clearSarvamChoice();remember('');location.replace('/')
+ await wire('logout');clearSarvamChoice();remember('')
+ location.replace(provider&&(sharedProvider||legacyProvider)?providerEntry:'/')
 }
 async function boot(){
+ // Leave active sessions on the original site until sign-out or expiry.
+ // Never put a credential or session token in the redirect.
+ if(legacyProvider&&!session)return location.replace(providerEntry+'?entry=web')
  if(location.hash)history.replaceState(null,'',location.pathname+location.search)
  if(ownerRecovery){screen='signin';render();return getLogin()}
  if(customer){
@@ -1264,8 +1279,7 @@ async function updateStream(){
  liveStream?.abort();streamID=id;streamReady=false;wantUpdate=0
  if(!id)return
  const ctl=liveStream=new AbortController()
- const headers={'Content-Type':'application/json','X-GramSetu':'5'}
- if(!admin&&session)headers['X-Session']=session
+ const headers=requestHeaders()
  let retry=3500
  try{
   const res=await fetch(endpoint+'/api/events',{method:'POST',body:JSON.stringify({area:scope,rev:d.rev}),headers,credentials:admin?'same-origin':'omit',redirect:'error',cache:'no-store',signal:ctl.signal})
@@ -1345,8 +1359,8 @@ function connectionPanel(){
  if(!configPage)return btn('loadSettings',t('Sign-in & Sarvam settings|సైన్ ఇన్ & సార్వమ్|साइन इन और सार्वम'),'primary full')
  const {client,enabled,cap,spend=[]}=configPage
  return box(h(t('Customer & Provider sign-in|లాగిన్|साइन इन'))+
- hint(t('Register both web addresses as JavaScript origins in Google Auth Platform.|రెండు వెబ్ చిరునామాలు Google లో నమోదు చేయండి.|दोनों वेब पते Google में दर्ज करें।'))+
- '<p class="origin">https://gramsetu-ai-customer-pilot.onrender.com<br>https://gramsetu-ai-provider-private.onrender.com</p>'+
+ hint(t('Register this JavaScript origin in Google Auth Platform for both Customer and Provider.|కస్టమర్, సేవాదారు కోసం Google లో ఈ వెబ్ చిరునామా నమోదు చేయండి.|ग्राहक और प्रदाता के लिए Google में यह वेब पता दर्ज करें।'))+
+ '<p class="origin">'+e(publicSite)+'</p>'+
  anchor('https://console.cloud.google.com/auth/clients','Google Auth Platform ↗','btn full')+
  form('settings',input('oauthClient','Google OAuth · Web client ID',client,'autocomplete="off" maxlength="220" placeholder="…apps.googleusercontent.com"')+
  hint('Leave blank for email accounts. Never paste a client secret.')+h('Sarvam AI')+
@@ -1412,7 +1426,7 @@ async function extra(k,x){
  case 'privacy':chooseSarvam(x);return render()
  case 'smartSearch':return smartSearch(val('find'))
  case 'sendBrief':return updateJob('message',{text:$('brief').textContent.slice(0,270)})
- case 'askWork':{if(aiMode()!=='allow')return toast(t('Use the work summary or enable Sarvam in Account.|పని వివరాలు చూడండి లేదా ఖాతాలో సార్వమ్ ఆన్ చేయండి.|काम का सारांश देखें या खाते से सार्वम चालू करें।'));const r=await askAI('assist',{job:current,lang:langCodes[lang]});if($('brief'))$('brief').textContent=r.answer;return}
+ case 'askWork':{if(aiMode()!=='allow')return toast(t('Use the work summary or enable Sarvam in Account.|పని వివరాలు చూడండి లేదా ఖాతాలో సార్వమ్ ఆన్ చేయండి.|काम का सारांश देखें या खाते से सार्वम चालू करें।'));const r=await askAI('assist',{job:current,lang:langCodes[lang]});if(r.fallback||!r.answer)return toast(t('Check the original work summary before sending.|పంపే ముందు అసలు పని సారాంశం చూడండి.|भेजने से पहले मूल काम का सारांश जाँचें।'));if($('brief'))$('brief').textContent=r.answer;return}
  case 'dialWeb':return callStart(x)
  case 'pickUp':return callStart(x,rings.find(y=>y.job===x))
  case 'declineRing':{const incoming=rings.find(y=>y.job===x);if(incoming)await wire('signal',{act:'hangup',id:x,room:incoming.room});rings=[];paintCalls();return}
@@ -1425,6 +1439,7 @@ async function extra(k,x){
  case 'bookmark':save('saved.'+guideTopic,!get('saved.'+guideTopic,false));return render()
  }
 }
+
 Object.assign(groups,{build:['Construction|ఇంటి నిర్మాణం|निर्माण','Masons, tiles, wiring|మేస్త్రీ, టైల్స్, వైరింగ్|राजमिस्त्री, टाइल, तार','🧱'],solar:['Solar power|సౌర శక్తి|सौर ऊर्जा','Roof, pumps, service|సేవ, పంపు|छत, पंप','☀️'],shop:['Fertilizer shop|ఎరువుల దుకాణం|खाद की दुकान','Bags & tractor delivery|సంచులు, ట్రాక్టర్|बोरियाँ और ढुलाई','🌱'],guide:['Jobs & study|ఉద్యోగాలు, చదువు|नौकरी व पढ़ाई','Notices, apply, prepare|నోటీసులు, దరఖాస్తు|सूचना, आवेदन','📚']})
 Object.assign(glyphs,{mason:'🧱',labour:'👷',tiles:'🔲',tap:'🚰',wiring:'💡',wirefit:'🔌',pipe:'🔧',paint:'🖌️',solar:'☀️',solarfit:'🏠',solarpump:'💧',vermi:'🌱',compost:'🌿',haul:'🚜'})
 const groupOrder=['farm','home','build','shop','solar','health','repair','local','guide']
@@ -1693,8 +1708,8 @@ function invokeTool(el,kind,fn){
 }
 async function askAI(op,data){
  if(aiMode()!=='allow')throw Error('consent')
- const stream=op==='assist'&&!['match','plan'].includes(data.task)
- const node=stream&&$(data.job?'brief':'response')
+ const stream=op==='assist'&&!data.job&&!['match','plan'].includes(data.task)
+ const node=stream&&$('response')
  if(node){node.textContent=t('Thinking…|ఆలోచిస్తోంది…|सोच रहा है…');node.setAttribute('aria-live','polite')}
  let answer=''
  try{return await wire(op,{...data,stream,lang:langCodes[lang],consent:true},piece=>{if(node)node.textContent=(answer+=piece)})}

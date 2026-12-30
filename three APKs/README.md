@@ -49,11 +49,10 @@ The isolated release tests use simulated identities and model responses. A [sepa
 **Google sign-in**
 
 1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), select the correct project. Set the app branding, support contact and audience. For a limited testing audience add the intended Google accounts there.
-2. Create an OAuth client of type **Web application**. Add these two exact **Authorized JavaScript origins**, one per line, without paths or trailing slashes.
+2. Create an OAuth client of type **Web application**. Add this exact **Authorized JavaScript origin** without a path or trailing slash. The Android Provider launcher and [Provider web app](https://gramsetu-ai-customer-pilot.onrender.com/provider.html) use the same sign-in site.
 
 ```text
 https://gramsetu-ai-customer-pilot.onrender.com
-https://gramsetu-ai-provider-private.onrender.com
 ```
 
 3. Copy the public client ID ending in `.apps.googleusercontent.com` into Admin → **Account settings → Sign-in & Sarvam settings → Google OAuth · Web client ID**. Save. Never enter a client secret. Admin continues using the owner password.
@@ -96,7 +95,7 @@ Use a ChromeDriver matching your installed Chrome. The [Selenium run](https://gi
 
 1. `web-test/src/core.js` defines the service catalogue, village graph, schedule checks, quantities, payment stages and role-filtered views. `src/app.js`, `portal.js` and `src/orders.js` render the three journeys.
 2. `web-test/build-web.cjs` assembles each role page. Customer includes the local postal data and map tools. After modifying browser sources run `node web-test/build-web.cjs` and commit the generated HTML with the source.
-3. Customer is served statically. The Provider service serves the separate provider interface. The Admin service hosts the owner UI and the shared API. `private/operator.cjs` limits allowed browser origins. `private/auth.cjs` and `private/google.cjs` issue role-scoped sessions. The session cookie for Admin is HTTP-only. The other roles keep their session identifiers in browser session storage.
+3. The public site serves separate Customer and Provider interfaces on one Google origin. The original Provider link directs new sessions to the Provider page. The Admin service hosts the owner UI and the shared API. `private/operator.cjs` limits allowed browser origins. `private/auth.cjs` and `private/google.cjs` issue role-scoped sessions. The session cookie for Admin is HTTP-only. The other roles keep their session identifiers in browser session storage.
 4. `private/market.cjs` checks the authenticated role and command. `private/store.cjs` stores accounts, sessions, encrypted integration settings, quota counters and indexed places, provider listings, bookings and task leases in PostgreSQL. Each write checks the current state under the revision lock. Recent repeated commands reuse their result. In-memory SQLite is for automated checks.
 5. `connect.js` fetches changed views. An Admin browser has no relay duties. `private/assistant.cjs` mediates external model calls. Voice call signalling is transient. Browser-to-browser audio can fail on restrictive networks without a TURN relay. Messages remain an alternative.
 6. `web-launchers/build.sh` rebuilds Android launchers with Android SDK 35, build tools, Java, OpenSSL, zip and an SVG renderer. It uses temporary signing material. Run the build on a private development machine and check signatures with `apksigner verify`.

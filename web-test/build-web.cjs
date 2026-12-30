@@ -12,8 +12,12 @@ for(const role of ['customer','admin','provider']){
  new Function(client)
  const out='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="color-scheme" content="only light"><meta name="theme-color" content="#075643"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="'+policy+'"><title>GramSetu AI · '+role+'</title><style>'+css+'</style></head><body><div id="app"><main>GramSetu AI</main></div><div id="phoneBar" hidden></div><audio id="remoteVoice" controls autoplay playsinline hidden></audio><div id="toast" role="status" aria-live="polite"></div>'+(role==='customer'?script(read('vendor/fflate.js')):'')+script(client)+'</body></html>'
  if(/tester invite|demoPlace|accessCode|test · no money|sample booking|pilot only|new one-use code|enter invite|pair provider/i.test(out))throw Error('Legacy entry in '+role)
- if(process.argv.includes('--check')){
-   if(read(role+'.html')!==out)throw Error('Run build-web.cjs for '+role)
- }else fs.writeFileSync(role+'.html',out)
+ const pages=[role+'.html']
+ if(role==='provider')pages.push('public/provider.html')
+ for(const page of pages){
+  if(process.argv.includes('--check')){
+   if(read(page)!==out)throw Error('Run build-web.cjs for '+page)
+  }else fs.writeFileSync(page,out)
+ }
  console.log('PASS',role,'release content and syntax')
 }

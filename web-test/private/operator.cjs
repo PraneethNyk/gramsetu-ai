@@ -19,7 +19,11 @@ function operator({role,env,store,origins=sites,identity,request,html}){
    res.end(type.startsWith('application/json')?JSON.stringify(obj):obj)
   }
   const url=req.url.split('?',1)[0],origin=req.headers.origin
-  const client=Object.keys(origins).find(k=>origins[k]===origin)
+  const site=Object.keys(origins).find(k=>origins[k]===origin)
+  // Only customer and provider can share an origin. Session checks still
+  // require the account's exact role for both sync and live events.
+  const chosen=req.headers['x-gramsetu-role']
+  const client=chosen===undefined?site:site==='customer'&&chosen==='provider'?'provider':null
   const read=req.method==='GET'||req.method==='HEAD'
   const started=performance.now()
   if(url!=='/api/events')res.once('finish',()=>ops.observe(url,res.statusCode,Math.round(performance.now()-started)))
@@ -38,7 +42,7 @@ function operator({role,env,store,origins=sites,identity,request,html}){
    res.setHeader('Access-Control-Allow-Origin',origin)
    if(req.method==='OPTIONS'){
     res.setHeader('Access-Control-Allow-Methods','POST')
-    res.setHeader('Access-Control-Allow-Headers','content-type,x-gramsetu,x-session')
+    res.setHeader('Access-Control-Allow-Headers','content-type,x-gramsetu,x-session'+(site==='customer'?',x-gramsetu-role':''))
     res.setHeader('Access-Control-Max-Age','1200')
     return reply(204,{})
    }
@@ -62,7 +66,7 @@ function operator({role,env,store,origins=sites,identity,request,html}){
     const cap={signin:20,config:100,action:160}[op]||40
     if(!await store.rate('edge:'+id,cap,60000))return reply(429,{error:'limit'})
    }
-   const stream=op==='assist'&&body.stream===true&&!['match','plan'].includes(body.task)
+   const stream=op==='assist'&&!body.job&&body.stream===true&&!['match','plan'].includes(body.task)
    function emit(chunk){
     if(res.destroyed||res.writableEnded)return
     if(!res.headersSent)res.writeHead(200,{...common,'Content-Type':'application/x-ndjson','Cache-Control':'private, no-store, no-transform','X-Accel-Buffering':'no'})

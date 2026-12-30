@@ -26,6 +26,7 @@ async function run(){
     assert.equal(x.model,'bulbul:v3');return Response.json({audios:['YWJj']})
    }
    assert.equal(x.model,'sarvam-105b')
+   if(x.response_format)return Response.json({choices:[{message:{content:'{"question":"మీకు ఈ పని సరిపోతుందా?"}'}}]})
    return Response.json({choices:[{message:{content:'tractor'}}]})
   }
   const instance=market(db,{env,request,identity:async(credential,client,nonce)=>{
@@ -130,7 +131,8 @@ async function run(){
   assert.equal((await ai('speak',{text:'work'})).audio,'YWJj')
   assert.equal((await ai('transcribe',{type:'audio/webm',audio:'YWJj'})).transcript,'tractor')
   await assert.rejects(ai('assist',{job:j.id,consent:false}),/consent/)
-  assert((await ai('assist',{job:j.id})).answer)
+  const brief=(await ai('assist',{job:j.id})).answer
+  assert(brief.includes('07:00 IST')&&brief.includes('₹300')&&brief.endsWith('?'))
   await assert.rejects(ai('speak',{text:'work'}),/limit/)
   console.log('PASS simulated Google identity, Sarvam speech, explanations, consent and daily limit')
   let response,plans=0
@@ -149,6 +151,22 @@ async function run(){
   assert.deepEqual(await plan(),{service:null})
   response='{"service":"helper","price":20,"qty":-1,"date":"1970-01-01","hour":8,"confirmed":true}'
   assert.deepEqual(await plan(),{service:'helper',qty:null,date:null,hour:null})
+  response='{"service":"plumber","qty":1,"hour":11}'
+  for(const text of ['कल सुबह 11 बजे दो घंटे के लिए प्लंबर चाहिए।','प्लंबर २ घंटे','plumber for 2 hours','రేపు 11 గంటలకు రెండు గంటలు ప్లంబర్ కావాలి']){
+   assert.equal((await plan(text)).qty,2,text)
+  }
+  for(const text of ['plumber 2-3 hours','plumber for 2.5 hours','plumber 7 hours'])assert.equal((await plan(text)).qty,null)
+  response='{"service":"bath","qty":3}'
+  assert.equal((await plan('clean three bathrooms in two hours')).qty,3)
+  const askWork=()=>planner.handle('assist',{job:j.id,lang:'en',consent:true},{id:j.worker,role:'provider',signedIn:true},{jobs:[j]})
+  for(const text of ['I booked it.','Pay ₹50?','Send OTP?','Can you visit on 2026-12-30?']){
+   response=JSON.stringify({question:text})
+   assert.deepEqual(await askWork(),{fallback:true})
+  }
+  response='{"question":"Can you confirm the work?"}'
+  const draft=(await askWork()).answer
+  assert(draft.includes('07:00 IST')&&draft.includes('₹300')&&draft.endsWith('Can you confirm the work?'))
+  console.log('PASS explicit hourly durations across languages, trusted quote facts and unsafe draft fallback')
   console.log('PASS Sarvam plans reject private data, wrong roles, bad JSON, unsupported services, hours, dates, prices and actions')
   const act=async(role,auth,id,op,rest={})=>{
    const before=GS.by((await read(role,auth)).jobs,id)

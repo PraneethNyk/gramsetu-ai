@@ -50,8 +50,8 @@ function connectionPanel(){
  if(!configPage)return btn('loadSettings',t('Sign-in & Sarvam settings|సైన్ ఇన్ & సార్వమ్|साइन इन और सार्वम'),'primary full')
  const {client,enabled,cap,spend=[]}=configPage
  return box(h(t('Customer & Provider sign-in|లాగిన్|साइन इन'))+
- hint(t('Register both web addresses as JavaScript origins in Google Auth Platform.|రెండు వెబ్ చిరునామాలు Google లో నమోదు చేయండి.|दोनों वेब पते Google में दर्ज करें।'))+
- '<p class="origin">https://gramsetu-ai-customer-pilot.onrender.com<br>https://gramsetu-ai-provider-private.onrender.com</p>'+
+ hint(t('Register this JavaScript origin in Google Auth Platform for both Customer and Provider.|కస్టమర్, సేవాదారు కోసం Google లో ఈ వెబ్ చిరునామా నమోదు చేయండి.|ग्राहक और प्रदाता के लिए Google में यह वेब पता दर्ज करें।'))+
+ '<p class="origin">'+e(publicSite)+'</p>'+
  anchor('https://console.cloud.google.com/auth/clients','Google Auth Platform ↗','btn full')+
  form('settings',input('oauthClient','Google OAuth · Web client ID',client,'autocomplete="off" maxlength="220" placeholder="…apps.googleusercontent.com"')+
  hint('Leave blank for email accounts. Never paste a client secret.')+h('Sarvam AI')+
@@ -117,7 +117,7 @@ async function extra(k,x){
  case 'privacy':chooseSarvam(x);return render()
  case 'smartSearch':return smartSearch(val('find'))
  case 'sendBrief':return updateJob('message',{text:$('brief').textContent.slice(0,270)})
- case 'askWork':{if(aiMode()!=='allow')return toast(t('Use the work summary or enable Sarvam in Account.|పని వివరాలు చూడండి లేదా ఖాతాలో సార్వమ్ ఆన్ చేయండి.|काम का सारांश देखें या खाते से सार्वम चालू करें।'));const r=await askAI('assist',{job:current,lang:langCodes[lang]});if($('brief'))$('brief').textContent=r.answer;return}
+ case 'askWork':{if(aiMode()!=='allow')return toast(t('Use the work summary or enable Sarvam in Account.|పని వివరాలు చూడండి లేదా ఖాతాలో సార్వమ్ ఆన్ చేయండి.|काम का सारांश देखें या खाते से सार्वम चालू करें।'));const r=await askAI('assist',{job:current,lang:langCodes[lang]});if(r.fallback||!r.answer)return toast(t('Check the original work summary before sending.|పంపే ముందు అసలు పని సారాంశం చూడండి.|भेजने से पहले मूल काम का सारांश जाँचें।'));if($('brief'))$('brief').textContent=r.answer;return}
  case 'dialWeb':return callStart(x)
  case 'pickUp':return callStart(x,rings.find(y=>y.job===x))
  case 'declineRing':{const incoming=rings.find(y=>y.job===x);if(incoming)await wire('signal',{act:'hangup',id:x,room:incoming.room});rings=[];paintCalls();return}

@@ -65,6 +65,12 @@ jobs:
             url="https://gramsetu-ai-customer-pilot.onrender.com/"
             if [ "$role" != "Customer" ]; then url+="${role,,}.html"; fi
             unzip -p "$apk" classes.dex | strings | cut -c2- | grep -Fx "$url"
+            if [ "$role" = Provider ]; then
+              unzip -p "$apk" assets/index.html | grep -Fq "href=\"$url\""
+              cmp web-test/provider.html web-test/public/provider.html
+              grep -Fq 'const ROLE="provider"' web-test/public/provider.html
+              echo "PASS Provider APK points to the production sign-in bundle on the shared web origin"
+            fi
             adb install "$apk"
             adb shell pm path "$pkg" | grep '^package:'
             adb logcat -c
@@ -72,7 +78,7 @@ jobs:
             sleep 2
             adb logcat -d > "$RUNNER_TEMP/app.log"
             if grep -E "FATAL EXCEPTION|Process: $pkg," "$RUNNER_TEMP/app.log"; then exit 1; fi
-            grep -m1 -E 'START .*android.intent.action.VIEW.*gramsetu-ai-customer-pilot.onrender.com' "$RUNNER_TEMP/app.log"
+            grep -E 'START .*android.intent.action.VIEW' "$RUNNER_TEMP/app.log" | grep -F "$url"
             adb shell am force-stop "$pkg"
             adb shell input keyevent 3
             echo "PASS $role installation, launch and browser handoff"

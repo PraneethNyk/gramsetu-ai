@@ -1,4 +1,4 @@
-name: Exercise twelve synthetic Sarvam requests
+name: Check Sarvam plans and provider drafts
 on:
   workflow_dispatch:
     inputs:
@@ -14,7 +14,7 @@ permissions:
   contents: read
 jobs:
   field:
-    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && (inputs.allow_twelve || github.event.before == '3f6b6529e2c50f5fb4d0eb7fa97b50c17831093aae315a72f507b21f8f89d98c')
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && (inputs.allow_twelve || github.event.before == 'fcef65ebe8618f66c3163c49bbff8f408c2d9cbe3fae6ced496e838689099530')
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
@@ -26,13 +26,14 @@ jobs:
         with:
           node-version: 24
       - name: Prepare audio conversion
+        if: inputs.allow_twelve
         run: |
           if ! command -v ffmpeg; then
             sudo apt-get update -qq
             sudo apt-get install -y ffmpeg
           fi
-      - name: Run synthetic plans, provider draft and Telugu voice
+      - name: Recheck Hindi duration and provider quote, or run full opt-in suite
         env:
-          GS_LIVE_FIELD: twelve
+          GS_LIVE_FIELD: ${{ inputs.allow_twelve && 'twelve' || 'recheck' }}
           SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
         run: node ops/sarvam-field.cjs

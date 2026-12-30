@@ -5,7 +5,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
 const https=require('node:https'),assert=require('node:assert/strict')
 const {execFileSync}=require('node:child_process')
 const {randomBytes}=require('node:crypto')
-const {operator}=require('./operator.cjs')
+const {operator,sites}=require('./operator.cjs')
 const {chromium}=require('playwright')
 
 function credentials(){
@@ -16,10 +16,9 @@ function credentials(){
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 }
 const {hash}=require('./google.cjs')
-const endpoint='https://gramsetu-ai-admin-private.onrender.com'
 const openStore=require('./store.cjs')
 const {passwordHash}=require('./auth.cjs')
-async function fixture({client,identity,request}={}){
+async function fixture({client,identity,request,identityScript}={}){
  const servers=[],origins={},cert=credentials()
  const pass=randomBytes(24).toString('hex'),replacement=randomBytes(24).toString('hex')
  const email='owner@example.invalid'
@@ -42,15 +41,26 @@ async function fixture({client,identity,request}={}){
   await new Promise(done=>srv.listen(0,'127.0.0.1',done))
   origins[role]='https://127.0.0.1:'+srv.address().port
  }
- const html=role=>fs.readFileSync('web-test/'+role+'.html','utf8').replaceAll(endpoint,origins.admin)
+ const html=role=>{
+  const page=Object.keys(sites).reduce((out,k)=>out.replaceAll(sites[k],origins[k]),fs.readFileSync('web-test/'+role+'.html','utf8'))
+  return identityScript?page.replaceAll('https://accounts.google.com/gsi/client',origins.customer+'/test-google.js'):page
+ }
+ const listeners={}
+ for(const role of ['admin','provider','customer'])await start(role,(req,res)=>listeners[role](req,res))
  for(const role of ['admin','provider','customer']){
   let listener
-  await start(role,(req,res)=>listener(req,res))
-  if(role==='customer')listener=(req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end(html(role))}
+  if(role==='customer')listener=(req,res)=>{
+   if(identityScript&&req.url==='/test-google.js'){
+    res.writeHead(200,{'Content-Type':'text/javascript'});res.end(identityScript);return
+   }
+   const page=req.url.split('?')[0]==='/provider.html'?'public/provider':role
+   res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});res.end(html(page))
+  }
   else{
    const s=operator({role,env,store,origins,identity,request,html:html(role)})
    listener=(req,res)=>s.emit('request',req,res)
   }
+  listeners[role]=listener
  }
  return {origins,pass,email,replacement,async close(){for(const s of servers){s.close();s.closeAllConnections()}await store.close();await cleanup()}}
 }

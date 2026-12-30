@@ -15,7 +15,8 @@ from selenium.webdriver.support.ui import Select, WebDriverWait
 
 fixture = json.load(sys.stdin)
 origins = fixture['origins']
-assert all(urlsplit(url).hostname == '127.0.0.1' for url in origins.values())
+oauth = fixture['oauth']
+assert all(urlsplit(url).hostname == '127.0.0.1' for url in [*origins.values(), *oauth.values()])
 options = webdriver.ChromeOptions()
 if os.environ.get('GS_CHROME'):
     options.binary_location = os.environ['GS_CHROME']
@@ -92,14 +93,63 @@ def create(role):
         click('[data-act=signIn]')
     click('[data-act=authMode]')
     enter('#accountEmail', role+'@example.invalid')
-    enter('#accountPassword', secrets.token_urlsafe(20))
+    password = secrets.token_urlsafe(20)
+    enter('#accountPassword', password)
     enter('#accountPhone','9000000000')
     click('form[data-submit=account] button.primary')
     visible('nav.bar')
+    return password
+
+
+def provider_logout():
+    click('.bar [data-arg=device]')
+    click('[data-act=logout]')
+    wait.until(EC.alert_is_present()).accept()
+    visible('.authSheet')
+
+
+def google_provider():
+    # The test issuer is local. The deployed URL and real Google form are
+    # checked separately, without sending a password to Google from CI.
+    entry = oauth['customer'] + '/provider.html'
+    driver.get(oauth['provider']+'/')
+    visible('#localIdentity')
+    assert driver.current_url == entry+'?entry=web'
+    shows('main','Provider sign-in')
+    click('#localIdentity')
+    enter('#accountPhone','900')
+    click('form[data-submit=account] button.primary')
+    visible('#accountPhone[aria-invalid=true]')
+    enter('#accountPhone','+91 90000 00000')
+    click('form[data-submit=account] button.primary')
+    visible('.bar [data-arg=listings]')
+    fit()
+    driver.refresh()
+    visible('.bar [data-arg=listings]')
+    driver.get(oauth['customer']+'/')
+    visible('[data-act=signIn]')
+    click('[data-act=signIn]')
+    click('#localIdentity')
+    enter('#accountPhone','9000000000')
+    click('form[data-submit=account] button.primary')
+    visible('.quickLogin[data-arg=more]')
+    driver.get(entry)
+    visible('.bar [data-arg=listings]')
+    provider_logout()
+    visible('#localIdentity')
+    assert driver.current_url == entry
+    driver.get(oauth['customer']+'/')
+    visible('.quickLogin[data-arg=more]')
+    driver.get(entry)
+    click('#localIdentity')
+    visible('.bar [data-arg=listings]')
+    assert not driver.find_elements(By.ID,'accountPhone')
+    print('PASS Selenium simulated signed Google identity, legacy and APK URLs, first-time mobile retry, same-tab role separation, sign-out and return')
 
 
 try:
     print('Selenium Chrome',driver.capabilities['browserVersion'],'360 x 740')
+    google_provider()
     driver.get(origins['customer']+'/?practice=wana')
     shows('#demoState','Choose a time')
     click('#demoNext')
@@ -144,7 +194,16 @@ try:
     shows('.savedRequest','Waiting for a provider')
     print('PASS Wanaparthy 509103, no false booking, two-hour request persisted across reload')
     visit('provider')
-    create('provider')
+    password = create('provider')
+    provider_logout()
+    assert driver.current_url == origins['customer']+'/provider.html'
+    enter('#accountEmail','provider@example.invalid')
+    enter('#accountPassword',password)
+    click('form[data-submit=account] button.primary')
+    visible('.bar [data-arg=listings]')
+    driver.refresh()
+    visible('.bar [data-arg=listings]')
+    print('PASS real password sign-in with a disposable provider account, sign-out and session restoration')
     click('.bar [data-arg=listings]')
     click('[data-act=join]')
     enter('#providerName','Practice services')
@@ -184,6 +243,14 @@ try:
     visit('provider')
     click('[data-act=job]')
     assert 'Library gate' not in visible('main').text
+    click('details:has(#brief) summary')
+    click('[data-act=askWork]')
+    click('#shareOnce')
+    shows('#brief','Could you confirm the cleaning requirements?')
+    shows('#brief','₹480')
+    shows('#brief','09:00 IST')
+    click('details:has(#brief) summary')
+    print('PASS provider Sarvam question keeps actual quote and time without sending a chat')
     click('[data-act=jobAction][data-arg=accept]')
     shows('main','Quote ready')
     visit('customer')

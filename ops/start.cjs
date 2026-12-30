@@ -17,7 +17,14 @@ async function main(){
  for(const role of Object.keys(ports)){
   let html=readFileSync(resolve(__dirname,'../web-test/'+role+'.html'),'utf8')
   for(const key of Object.keys(ports))html=html.replaceAll(sites[key],origins[key])
-  const server=role==='customer'?http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(html)}):operator({role,env,store,origins,html})
+  const server=role==='customer'?http.createServer((req,res)=>{
+   let page=html
+   if(req.url.split('?')[0]==='/provider.html'){
+    page=readFileSync(resolve(__dirname,'../web-test/public/provider.html'),'utf8')
+    for(const key of Object.keys(ports))page=page.replaceAll(sites[key],origins[key])
+   }
+   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(page)
+  }):operator({role,env,store,origins,html})
   await new Promise((ok,no)=>{server.once('error',no);server.listen(ports[role],'127.0.0.1',ok)})
   servers.push(server)
   console.log(role,origins[role])

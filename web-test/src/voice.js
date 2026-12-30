@@ -69,8 +69,8 @@ function invokeTool(el,kind,fn){
 }
 async function askAI(op,data){
  if(aiMode()!=='allow')throw Error('consent')
- const stream=op==='assist'&&!['match','plan'].includes(data.task)
- const node=stream&&$(data.job?'brief':'response')
+ const stream=op==='assist'&&!data.job&&!['match','plan'].includes(data.task)
+ const node=stream&&$('response')
  if(node){node.textContent=t('Thinking…|ఆలోచిస్తోంది…|सोच रहा है…');node.setAttribute('aria-live','polite')}
  let answer=''
  try{return await wire(op,{...data,stream,lang:langCodes[lang],consent:true},piece=>{if(node)node.textContent=(answer+=piece)})}
