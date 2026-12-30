@@ -27,6 +27,8 @@ jobs:
           python -m pip install -q 'selenium==4.33.0'
           python - <<'PY'
           import shutil
+          from urllib.parse import urlsplit
+          from zipfile import ZipFile
           from selenium import webdriver
           from selenium.webdriver.chrome.service import Service
           from selenium.webdriver.common.by import By
@@ -56,4 +58,45 @@ jobs:
               wait.until(EC.presence_of_element_located((By.CSS_SELECTOR,'#googleBtn[data-ready=yes] iframe')))
               assert not browser.find_elements(By.CSS_SELECTOR,'#accountPhone,#newPassword')
               print('PASS hosted Admin recovery link and Google control, no credentials or reset submitted')
+              provider = customer+'provider.html'
+              with ZipFile('three APKs/GramSetu-Provider.apk') as apk:
+                  assert provider.encode() in apk.read('classes.dex')
+                  assert provider.encode() in apk.read('assets/index.html')
+              browser.get('https://gramsetu-ai-provider-private.onrender.com/')
+              wait.until(EC.url_to_be(provider+'?entry=web'))
+              frame = (By.CSS_SELECTOR, '#googleBtn[data-ready=yes] iframe')
+              wait.until(EC.presence_of_element_located(frame))
+              print('PASS old Provider bookmark stays on the registered login host')
+              browser.get(provider)
+              wait.until(EC.text_to_be_present_in_element((By.TAG_NAME,'main'),'Provider sign-in'))
+              wait.until(EC.text_to_be_present_in_element((By.ID,'status'),'Connected'))
+              assert browser.current_url == provider
+              assert browser.execute_script('return document.documentElement.scrollWidth<=361')
+              # Check the real deployed role selector without a session or mutation.
+              code = browser.execute_async_script("""
+                  const done=arguments[arguments.length-1]
+                  fetch("https://gramsetu-ai-admin-private.onrender.com/api/sync",{
+                      method:"POST",body:"{}",credentials:"omit",
+                      headers:{"X-GramSetu":"5","X-GramSetu-Role":"provider","Content-Type":"application/json"}
+                  }).then(async r=>done([r.status,(await r.json()).error])).catch(()=>done([]))
+              """)
+              assert code == [401,'locked'], 'Expected signed-out Provider API to require a session'
+              wait.until(EC.frame_to_be_available_and_switch_to_it(frame))
+              button = wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR,'[role=button],button')))
+              print('PASS live APK target, provider session gate, mobile layout and real Google button')
+              parent = browser.current_window_handle
+              button.click()
+              browser.switch_to.default_content()
+              wait.until(lambda b: len(b.window_handles)>1 or urlsplit(b.current_url).hostname=='accounts.google.com')
+              if len(browser.window_handles)>1:
+                  browser.switch_to.window(next(t for t in browser.window_handles if t!=parent))
+              def sign_in_form(b):
+                  if urlsplit(b.current_url).hostname!='accounts.google.com':
+                      return False
+                  page=b.find_element(By.TAG_NAME,'body').text.lower()
+                  if any(t in page for t in ['origin_mismatch','access blocked','authorization error','error 400','invalid_client']):
+                      raise AssertionError('Google blocked authorization on the Provider entry')
+                  return bool(b.find_elements(By.CSS_SELECTOR,'input[type=email],#identifierId,[data-identifier]')) or 'choose an account' in page
+              wait.until(sign_in_form)
+              print('PASS real Google account screen reached from Provider. No credentials entered.')
           PY
