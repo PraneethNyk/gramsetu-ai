@@ -1,5 +1,8 @@
 name: Check Sarvam plans and provider drafts
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/role-sarvam-field.yml']
   workflow_dispatch:
     inputs:
       allow_twelve:
@@ -11,7 +14,7 @@ permissions:
   contents: read
 jobs:
   field:
-    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && inputs.allow_twelve
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && (inputs.allow_twelve || (github.event_name == 'push' && github.event.before == '89cad3404353de84e4b9f7ba4b60f61b7d95831c41e122d7d3e7b7ee5ff4b84c'))
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
@@ -30,6 +33,6 @@ jobs:
           fi
       - name: Verify booking details, provider draft and Telugu speech
         env:
-          GS_LIVE_FIELD: twelve
+          GS_LIVE_FIELD: ${{ github.event_name == 'push' && 'fifteen' || 'twelve' }}
           SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
         run: node ops/sarvam-field.cjs

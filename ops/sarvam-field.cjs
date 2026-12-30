@@ -18,13 +18,19 @@ const cases=[
 ]
 async function main(){
  const key=process.env.SARVAM_API_KEY
+ const extended=process.env.GS_LIVE_FIELD==='fifteen'
  const recheck=process.env.GS_LIVE_FIELD==='hindi'
- if(!key||(!recheck&&process.env.GS_LIVE_FIELD!=='twelve')){
+ if(!key||(!recheck&&!extended&&process.env.GS_LIVE_FIELD!=='twelve')){
   console.error('Missing authorization or key. No requests sent.')
   process.exitCode=1
   return
  }
- const limit=recheck?1:12,ms=[],customer={id:'resident',signedIn:true,role:'customer'},provider={id:'worker',signedIn:true,role:'provider'}
+ if(extended)cases.push(
+  ['en','I need one farm worker tomorrow at 7 am for a day.','workers',1,7],
+  ['te','రేపు ఉదయం ఏడు గంటలకు ఒక ఎకరం ట్రాక్టర్‌తో దున్నాలి.','tractor',1,7],
+  ['hi','कल सुबह नौ बजे दो घंटे के लिए घर की सफाई में मदद चाहिए।','helper',2,9]
+ )
+ const limit=recheck?1:extended?15:12,ms=[],customer={id:'resident',signedIn:true,role:'customer'},provider={id:'worker',signedIn:true,role:'provider'}
  let calls=0,ok=0,passed=0,blocked=false,status
  const api=assistant({env:{SARVAM_ENABLED:'yes',SARVAM_API_KEY:key,SARVAM_DAILY_LIMIT:limit},request:async (url,opts)=>{
   if(calls>=limit||blocked||!['v2/chat/completions','text-to-speech','speech-to-text'].some(p=>url==='https://api.sarvam.ai/'+p))throw Error('blocked')
