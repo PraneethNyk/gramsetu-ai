@@ -14,6 +14,16 @@ function hoursIn(text){
  if(matches.length!==1||/(?:\d[.,]|[-–/]|(?:^|\s)(?:or|to|and|half|या|से|साढ़े|ढाई|లేదా|నుంచి))\s*$/u.test(value.slice(0,hit.index)))return null
  return /^\d+$/.test(hit[1])?Number(hit[1]):words.findIndex(row=>row.split(' ').includes(hit[1]))+1
 }
+// Use the same IST calendar the user sees. A single explicit relative day
+// takes precedence over model date arithmetic for a future booking.
+function planDate(text,modelDate,days){
+ const words=text.toLowerCase().normalize('NFC').replace(/\b(?:the )?day after tomorrow\b/g,'परसों')
+ const labels=words.match(/(?<![\p{L}\p{M}])(?:today|आज|నేడు|ఇవాళ|ఈ\s*రోజు|tomorrow|कल|రేపు|परसों|ఎల్లుండి)(?![\p{L}\p{M}])/gu)||[]
+ if(!labels.length)return days.includes(modelDate)?modelDate:null
+ if(labels.length!==1||/\b(?:not|except|yesterday|or)\b|नहीं|बीते|कल था|चाहिए था|(?:^|\s)या\s|కాదు|లేదా|నిన్న|\d{4}-\d\d-\d\d/iu.test(words))return null
+ const day=labels[0]
+ return days[/^(?:tomorrow|कल|రేపు)$/.test(day)?1:/^(?:परसों|ఎల్లుండి)$/.test(day)?2:0]
+}
 function assistant({env,request=fetch,store,emit}){
  const cache=new Map(),budget=new Map()
  let total=0,day=''
@@ -137,7 +147,7 @@ function assistant({env,request=fetch,store,emit}){
    const {date,hour}=parsed
    const stated=item.unit==='hour'?hoursIn(b.text):undefined
    const qty=stated===undefined?parsed.qty:stated
-   return {service:item.id,date:days.includes(date)?date:null,hour:GS.times.includes(hour)?hour:null,
+   return {service:item.id,date:planDate(b.text,date,days),hour:GS.times.includes(hour)?hour:null,
     qty:Number.isSafeInteger(qty)&&qty>0&&qty<=item.max?qty:null}
   }
   let facts,question

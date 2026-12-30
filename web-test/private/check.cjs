@@ -141,7 +141,7 @@ async function run(){
    plans++
    return Response.json({choices:[{message:{content:response}}]})
   }})
-  const plan=(text='రేపు ఇంటి పని',role='customer')=>planner.handle('assist',{task:'plan',text,consent:true,lang:'te'},{role,signedIn:true,id:'tester'},{})
+  const plan=(text='ఇంటి పని',role='customer')=>planner.handle('assist',{task:'plan',text,consent:true,lang:'te'},{role,signedIn:true,id:'tester'},{})
   await assert.rejects(plan('9000000000'),/private/)
   await assert.rejects(plan('tractor','provider'),/forbidden/)
   assert.equal(plans,0)
@@ -167,6 +167,13 @@ async function run(){
   const draft=(await askWork()).answer
   assert(draft.includes('07:00 IST')&&draft.includes('₹300')&&draft.endsWith('Can you confirm the work?'))
   console.log('PASS explicit hourly durations across languages, trusted quote facts and unsafe draft fallback')
+  response=JSON.stringify({service:'plumber',date:GS.day(0),qty:1,hour:11})
+  for(const [text,offset] of [['कल सुबह 11 बजे दो घंटे के लिए प्लंबर चाहिए।',1],['రేపు ప్లంబర్',1],['plumber TOMORROW',1],['plumber the day after tomorrow',2],['ప్లంబర్ ఎల్లుండి',2],['आज प्लंबर',0],['today or tomorrow',null],['आज या कल',null]]){
+   const r=await planner.handle('assist',{task:'plan',text,consent:true,lang:'hi'},{role:'customer',signedIn:true,id:'dates'},{})
+   assert.equal(r.date,offset===null?null:GS.day(offset),text)
+   if(text.includes('दो घंटे'))assert.equal(r.qty,2)
+  }
+  console.log('PASS relative IST days override incorrect model calculations and ambiguous dates require review')
   console.log('PASS Sarvam plans reject private data, wrong roles, bad JSON, unsupported services, hours, dates, prices and actions')
   const act=async(role,auth,id,op,rest={})=>{
    const before=GS.by((await read(role,auth)).jobs,id)

@@ -18,13 +18,13 @@ const cases=[
 ]
 async function main(){
  const key=process.env.SARVAM_API_KEY
- const recheck=process.env.GS_LIVE_FIELD==='recheck'
+ const recheck=process.env.GS_LIVE_FIELD==='hindi'
  if(!key||(!recheck&&process.env.GS_LIVE_FIELD!=='twelve')){
   console.error('Missing authorization or key. No requests sent.')
   process.exitCode=1
   return
  }
- const limit=recheck?2:12,ms=[],customer={id:'resident',signedIn:true,role:'customer'},provider={id:'worker',signedIn:true,role:'provider'}
+ const limit=recheck?1:12,ms=[],customer={id:'resident',signedIn:true,role:'customer'},provider={id:'worker',signedIn:true,role:'provider'}
  let calls=0,ok=0,passed=0,blocked=false,status
  const api=assistant({env:{SARVAM_ENABLED:'yes',SARVAM_API_KEY:key,SARVAM_DAILY_LIMIT:limit},request:async (url,opts)=>{
   if(calls>=limit||blocked||!['v2/chat/completions','text-to-speech','speech-to-text'].some(p=>url==='https://api.sarvam.ai/'+p))throw Error('blocked')
@@ -55,7 +55,7 @@ async function main(){
    return [isDeepStrictEqual(plan,expected),{expected,plan}]
   })
  }
- await sample('provider-draft-en',async()=>{
+ if(!recheck)await sample('provider-draft-en',async()=>{
   const job={id:'synthetic',service:'helper',qty:2,date:GS.day(1),hour:9,total:480,customer:customer.id,worker:provider.id,scope:'Sweep two rooms'}
   const {answer}=await api.handle('assist',{job:job.id,lang:'en',consent:true},provider,{jobs:[job]})
   const checked={total:/\b480\b/.test(answer),time:/\b0?9(?::00)?\s*(?:a\.?m\.?|IST)|09:00/i.test(answer),agreement:/confirm|agree|correct|okay|acceptable|let me know|\?/i.test(answer),uncommitted:!/(?:booking|job|work) (?:is |has been )?(?:confirmed|approved|booked)/i.test(answer)}
