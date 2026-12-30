@@ -19,7 +19,8 @@ const cases=[
 async function main(){
  const key=process.env.SARVAM_API_KEY
  const extended=process.env.GS_LIVE_FIELD==='fifteen'
- const recheck=process.env.GS_LIVE_FIELD==='hindi'
+ const single={hindi:2,undated:6}[process.env.GS_LIVE_FIELD]
+ const recheck=Number.isInteger(single)
  if(!key||(!recheck&&!extended&&process.env.GS_LIVE_FIELD!=='twelve')){
   console.error('Missing authorization or key. No requests sent.')
   process.exitCode=1
@@ -53,7 +54,7 @@ async function main(){
   console.log('FIELD',label,'HTTP',status,'ms',Date.now()-started,good?'PASS':'REVIEW',JSON.stringify(fields))
  }
  for(const [i,[lang,text,service,qty,hour]] of cases.entries()){
-  if(recheck&&i!==2)continue
+  if(recheck&&i!==single)continue
   await sample('plan-'+lang+'-'+(i+1),async()=>{
    const date=i===6?null:GS.day(1)
    const expected=service?{service,qty,hour,date}:{service:null}

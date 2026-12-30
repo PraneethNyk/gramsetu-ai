@@ -19,7 +19,14 @@ function hoursIn(text){
 function planDate(text,modelDate,days){
  const words=text.toLowerCase().normalize('NFC').replace(/\b(?:the )?day after tomorrow\b/g,'परसों')
  const labels=words.match(/(?<![\p{L}\p{M}])(?:today|आज|నేడు|ఇవాళ|ఈ\s*రోజు|tomorrow|कल|రేపు|परसों|ఎల్లుండి)(?![\p{L}\p{M}])/gu)||[]
- if(!labels.length)return days.includes(modelDate)?modelDate:null
+ if(!labels.length){
+  // A valid model date alone is not evidence that the customer named a day.
+  const value=GS.digits(words)
+  const iso=value.match(/\b\d{4}-\d{2}-\d{2}\b/g)
+  if(iso)return iso.length===1&&days.includes(iso[0])?iso[0]:null
+  const specific=/\b(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\b|(?:सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि)वार|(?:సోమ|మంగళ|బుధ|గురు|శుక్ర|శని|ఆది)వారం|\b\d{1,2}[./-]\d{1,2}\b|\d{1,2}\s*(?:तारीख|తేదీ)|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d|\d(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर|జనవరి|ఫిబ్రవరి|మార్చి|ఏప్రిల్|మే నెల|జూన్|జూలై|ఆగస్టు|సెప్టెంబర్|అక్టోబర్|నవంబర్|డిసెంబర్/u
+  return specific.test(value)&&days.includes(modelDate)?modelDate:null
+ }
  if(labels.length!==1||/\b(?:not|except|yesterday|or)\b|नहीं|बीते|कल था|चाहिए था|(?:^|\s)या\s|కాదు|లేదా|నిన్న|\d{4}-\d\d-\d\d/iu.test(words))return null
  const day=labels[0]
  return days[/^(?:tomorrow|कल|రేపు)$/.test(day)?1:/^(?:परसों|ఎల్లుండి)$/.test(day)?2:0]

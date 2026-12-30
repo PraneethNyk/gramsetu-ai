@@ -14,7 +14,7 @@ permissions:
   contents: read
 jobs:
   field:
-    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && (inputs.allow_twelve || (github.event_name == 'push' && github.event.before == '89cad3404353de84e4b9f7ba4b60f61b7d95831c41e122d7d3e7b7ee5ff4b84c'))
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && (inputs.allow_twelve || (github.event_name == 'push' && github.event.before == '019432cf8359540cd6c81921a9329fd266914d6fde5b32c1d1f8cd332f2a61e0'))
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
@@ -33,6 +33,6 @@ jobs:
           fi
       - name: Verify booking details, provider draft and Telugu speech
         env:
-          GS_LIVE_FIELD: ${{ github.event_name == 'push' && 'fifteen' || 'twelve' }}
+          GS_LIVE_FIELD: ${{ github.event_name == 'push' && 'undated' || 'twelve' }}
           SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
         run: node ops/sarvam-field.cjs
